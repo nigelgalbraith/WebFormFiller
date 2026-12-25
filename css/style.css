@@ -147,39 +147,57 @@ button {
 }
 
 /* =========================
-   Theme Toggle
+   Navigation Pane
    ========================= */
-.theme-toggle-wrapper {
+.navigation-pane {
   display: flex;
+  align-items: center;
   justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
   margin: 1rem 0 1.5rem;
 }
 
-.theme-toggle {
+.navigation-button {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.5rem;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  min-height: 2.75rem;
   background: var(--surface);
   border: 2px solid var(--border);
   border-radius: 12px;
   padding: 0.6rem 0.9rem;
-  color: var(--accent);
-  font-weight: 700;
+  color: var(--text-strong);
+  font-size: 0.95rem;
+  font-weight: 600;
   cursor: pointer;
   transition: transform 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
 }
 
-.theme-toggle:hover,
-.theme-toggle:focus-visible {
+.navigation-button:not(:disabled):hover,
+.navigation-button:not(:disabled):focus-visible {
+  color: var(--accent);
   transform: translateY(-2px);
   box-shadow: 0 0 12px var(--accent);
 }
 
-.theme-toggle:active {
+.navigation-button:not(:disabled):active {
   transform: translateY(0);
   box-shadow: none;
+}
+
+.navigation-button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+
+/* =========================
+   Theme Toggle
+   ========================= */
+.theme-toggle {
+  color: var(--accent);
 }
 
 .theme-toggle-icon {
@@ -189,6 +207,141 @@ button {
 
 .theme-toggle-text {
   font-size: 0.95rem;
+}
+
+
+/* =========================
+   Configuration Dialogs
+   ========================= */
+.configuration-dialog {
+  width: min(1000px, calc(100vw - 2rem));
+  max-height: 90vh;
+  margin: auto;
+  padding: 1rem;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  box-shadow: var(--shadow-card-hover);
+  overflow: hidden;
+}
+
+.configuration-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.configuration-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.65);
+}
+
+.configuration-dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 1rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.configuration-dialog-header h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  color: var(--text-strong);
+}
+
+.configuration-dialog-content {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-height: 0;
+  overflow: auto;
+}
+
+.configuration-dialog-content .pane {
+  width: 100%;
+  margin: 0;
+  box-shadow: none;
+}
+
+.configuration-json {
+  margin: 0;
+  padding: 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  color: var(--text);
+  font-family: monospace;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  white-space: pre;
+  overflow: auto;
+}
+
+
+/* =========================
+   Configuration Overview
+   ========================= */
+.overview-form-title {
+  margin: 1rem 0 0.75rem;
+  font-size: 1.05rem;
+  text-align: center;
+  color: var(--text-strong);
+}
+
+.overview-field-title {
+  margin: 1rem 0 0.75rem;
+  font-size: 1rem;
+  color: var(--accent);
+}
+
+.overview-table {
+  width: 100%;
+  margin-bottom: 1rem;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.overview-table:last-child {
+  margin-bottom: 0;
+}
+
+.overview-table th,
+.overview-table td {
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.overview-table th {
+  background: var(--surface-raised);
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+.overview-table td {
+  color: var(--text);
+}
+
+.overview-table tbody tr:nth-child(even) td {
+  background: var(--surface-raised);
+}
+
+.overview-table code {
+  color: var(--accent);
+  font-family: monospace;
+}
+
+.pane-host--lookup-overview .overview-table th {
+  width: 35%;
+}
+
+.pane-host--button-action .overview-table th:first-child {
+  width: 4rem;
 }
 
 /* =========================

@@ -92,12 +92,23 @@ export function buildMappings(mappings, values, overwriteExisting = false) {
 }
 
 
-/** Builds website population instructions from the selected form configuration */
-export function mapForm(formId, values) {
+/** Builds website population instructions for all mappings or a selected group */
+export function mapForm(formId, values, group = undefined) {
   const formConfig = getFormConfig(formId);
   const workflowSettings = getWorkflowSettings(formId);
+  if (group !== undefined && !isValidString(group)) {
+    throw new Error("Invalid mapping group.");
+  }
+  const mappings = group === undefined
+    ? formConfig.mappings
+    : formConfig.mappings.filter(
+        (mapping) => mapping.group === group
+      );
+  if (group !== undefined && mappings.length === 0) {
+    throw new Error(`No mappings found for group: ${group}`);
+  }
   return buildMappings(
-    formConfig.mappings,
+    mappings,
     values,
     workflowSettings.overwrite_existing === true
   );

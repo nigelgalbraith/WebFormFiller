@@ -50,6 +50,11 @@ function validateStep(step) {
   if (step.action === "read" && !isValidString(step.store_as)) {
     throw new Error("Storage name is missing for read action.");
   }
+  if (step.action === "populate" &&
+      step.group !== undefined &&
+      !isValidString(step.group)) {
+    throw new Error("Invalid population group.");
+  }
   if (step.timeout !== undefined &&
       (!Number.isInteger(step.timeout) || step.timeout <= 0)) {
     throw new Error(`Invalid timeout for action: ${step.action}`);
@@ -153,7 +158,7 @@ async function executeStep(step, context) {
       if (!Number.isInteger(tabId)) {
         throw new Error("No target website connected.");
       }
-      const instructions = mapForm(formId, values);
+      const instructions = mapForm(formId, values, resolved.group);
       if (!instructions.length) {
         throw new Error("No fields available to populate.");
       }

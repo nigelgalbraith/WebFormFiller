@@ -12,6 +12,9 @@ import { buildWebsiteSelectionPane } from "../panes/websiteselectionpane.js";
 import { buildFormSectionPane } from "../panes/formsectionpane.js";
 import { buildWorkflowPane } from "../panes/workflowpane.js";
 import { buildStatusPane } from "../panes/statuspane.js";
+import { buildConfigOverviewPage } from "./configoverviewpage.js";
+import { buildConfigViewerPage } from "./configviewerpage.js";
+import { openConfigHelpPage } from "./confighelppage.js";
 
 // CONSTANTS
 const EXTENSION = globalThis.browser || globalThis.chrome;
@@ -162,6 +165,18 @@ export async function initFormPage() {
   shell.contentHost.appendChild(selectionPane.node);
   shell.contentHost.appendChild(statusPane.node);
 
+  // CONFIGURATION PAGES
+  /** Creates the configuration inspection dialogs */
+  const configViewerPage = buildConfigViewerPage();
+  const configOverviewPage = buildConfigOverviewPage();
+  shell.appRoot.append(
+    configViewerPage.node,
+    configOverviewPage.node
+  );
+  lifecycle.add(configViewerPage.destroy);
+  lifecycle.add(configOverviewPage.destroy);
+
+
   // CLEANUP
   /** Removes the current workflow pane and all dynamic form sections */
   function destroyFormPanes() {
@@ -272,6 +287,8 @@ export async function initFormPage() {
   function onConfigurationChange() {
     renderVersion++;
     rendering = false;
+    configViewerPage.close();
+    configOverviewPage.close();
     destroyFormPanes();
     clearLookupCache();
     activeConfiguration = null;
@@ -333,6 +350,18 @@ export async function initFormPage() {
     "state:changed:tabId",
     onConnectionChange
   ));
+  lifecycle.add(events.on(
+    "navigation:view-config",
+    configViewerPage.open
+  ));
+  lifecycle.add(events.on(
+    "navigation:config-overview",
+    configOverviewPage.open
+  ));
+  lifecycle.add(events.on(
+    "navigation:config-help",
+    openConfigHelpPage
+  ));
 
   if (EXTENSION?.tabs?.onRemoved) {
     EXTENSION.tabs.onRemoved.addListener(onTabRemoved);
@@ -345,7 +374,6 @@ export async function initFormPage() {
   /** Releases dynamic panes, workflow resources and cached lookup data */
   lifecycle.add(function () {
     renderVersion++;
-    rendering = false;
     destroyFormPanes();
     workflowManager.destroy();
     clearLookupCache();
