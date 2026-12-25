@@ -27,6 +27,7 @@ Web Form Filler is a Mozilla-signed, unlisted Firefox extension. No Mozilla acco
 - Light and dark mode.
 - Automatic connection to the configured website.
 - CSV autocomplete and lookup functionality.
+- Automatic hiding of lookup folder selection when no lookup fields are configured.
 - Multiple destination field mapping.
 - Combined field values using templates.
 - Configurable default and fixed values.
@@ -53,7 +54,7 @@ WebFormFiller runs directly as a Firefox desktop extension. No Python server, lo
 1. Open Firefox and enter `about:debugging` in the address bar.
 2. Select **This Firefox**.
 3. Click **Load Temporary Add-on…**.
-4. Select `dist/WebFormFiller-1.0.0.zip`.
+4. Select `dist/WebFormFiller-1.0.3.zip`.
 5. Open the Extensions menu and select **Web Form Filler**.
 
 The package filename may vary depending on the current version.
@@ -63,17 +64,19 @@ Temporary add-ons are removed when Firefox restarts.
 ### 3. Test with the supplied example
 
 1. Click **Load Configuration**.
-2. Select `config-sample/RoboFormConfig.json`.
+2. Select `config-sample/RoboFormChristchurchConfig.json`.
 3. If website access is required, click **Connect** and grant Firefox permission.
 4. Click **Select Lookup Folder** and select the `lookups-sample` folder.
 5. Select **Customer Details** if it is not already selected.
 6. Enter some example customer details.
-7. Type `123 Exa` into Street Address and select a suggested address.
+7. Type `123 Riccarton Road` into Street Address and select a suggested address.
 8. Verify that the suburb, city and postcode are populated.
 9. Click **Fill Form** and check the populated fields in the RoboForm tab.
 10. Return to Web Form Filler and test **Clear**.
 
 The example does not submit the website form.
+
+To test without a CSV lookup, load `config-sample/RoboFormNoLookupConfig.json`. The Lookup Folder row is hidden automatically, and address fields can be entered manually.
 
 ### Testing from source
 
@@ -172,9 +175,10 @@ WebFormFiller/
 ├── README.md
 ├── LICENSE
 ├── config-sample/
-│   └── RoboFormConfig.json
+│   ├── RoboFormChristchurchConfig.json
+│   └── RoboFormNoLookupConfig.json
 ├── lookups-sample/
-│   └── Streets.csv
+│   └── ChristchurchStreets.csv
 ├── css/
 │   └── style.css
 ├── js/
@@ -193,7 +197,7 @@ WebFormFiller/
 │   ├── Image-Optimizer.py
 │   └── Build-Addon.py
 └── dist/
-    └── WebFormFiller-1.0.2.zip
+    └── WebFormFiller-1.0.3.zip
 ```
 
 The `dist/` folder contains the generated Firefox extension package.
@@ -218,14 +222,14 @@ Example local data layout (outside the extension):
 
 ```text
 WebAutomationData/
-├── RoboFormConfig.json
+├── RoboFormChristchurchConfig.json
 ├── ExampleConfig.json
 └── lookup/
-    ├── Streets.csv
+    ├── ChristchurchStreets.csv
     └── Customers.csv
 ```
 
-Select the lookup folder when running the application. The current implementation requires selecting it again after loading another configuration or starting a new application session.
+Select the lookup folder when the loaded configuration contains lookup fields. The folder must be selected again after loading another configuration that uses lookups or starting a new application session. If the configuration has no lookup fields, the Lookup Folder row is hidden.
 
 ## Supported Field Types
 
@@ -314,9 +318,9 @@ Lookup functionality can be used with any compatible CSV dataset.
 
 ```csv
 Street,Suburb,City,Postcode
-Example Road,Riccarton,Christchurch,8041
-Example Street,Riccarton,Christchurch,8041
-Sample Road,Papanui,Christchurch,8053
+Abberfield Lane,St Albans,Christchurch,8014
+Abberley Crescent,St Albans,Christchurch,8014
+Abbey Place,Shirley,Christchurch,8013
 ```
 
 ### Example Lookup Configuration
@@ -326,7 +330,7 @@ Sample Road,Papanui,Christchurch,8053
     "id": "address",
     "label": "Street Address",
     "type": "lookup",
-    "source": "Streets.csv",
+    "source": "ChristchurchStreets.csv",
     "search_fields": [
         "Street",
         "Suburb"
@@ -405,6 +409,7 @@ WebFormFiller uses the following browser extension permissions.
 | tabs | Locate, open and manage the configured website tab |
 | storage | Maintain website connections during the browser session |
 | Optional HTTP/HTTPS host access | Request permission for the configured website when needed |
+
 - Form values are held in memory during use.
 - The application does not maintain a history of entered information.
 - Theme preferences are stored locally.
