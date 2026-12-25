@@ -34,16 +34,112 @@ Cross-browser testing is currently in progress.
 
 ## Installation
 
-Download or clone the repository and extract the project into a permanent directory.
+### Firefox — Permanent installation from GitHub
 
-### Firefox
+To install your own customised copy permanently, package the project, have Mozilla sign it and install the signed `.xpi` file. The extension stays installed after Firefox restarts. You do not need a Python server or a public Firefox Add-ons listing.
 
-1. Open Firefox.
-2. Navigate to `about:debugging#/runtime/this-firefox`.
-3. Select **Load Temporary Add-on**.
-4. Select `manifest.json` from the project directory.
+#### 1. Download and customise the project
 
-Temporary extensions must be reloaded after restarting Firefox.
+1. On GitHub, select **Code → Download ZIP**.
+2. Extract `WebFormFiller-main.zip` and open the `WebFormFiller-main` folder.
+3. To use the supplied RoboForm example, leave the configuration files unchanged. To add your own websites, put their JSON files in `config/`, register them in `config/ApplicationConfig.json` and put any CSV files in `lookups/`. See [Registering a Website](#registering-a-website).
+4. Keep this folder for future updates.
+
+#### 2. Prepare the Firefox manifest
+
+For this version of WebFormFiller, replace the contents of `manifest.json` in your extracted folder with the complete Firefox manifest below. Replace `webformfiller@yourdomain.com` with a unique ID for your copy, such as `webformfiller@your-github-username.github.io` with your own GitHub username. Keep that ID for all updates.
+
+```json
+{
+    "manifest_version": 3,
+    "name": "Web Form Filler",
+    "version": "1.0.0",
+    "description": "A lightweight browser extension for filling web forms using JSON configurations, CSV lookups and custom workflows.",
+    "icons": {
+        "16": "images/favicon/optimized/favicon-16x16.png",
+        "32": "images/favicon/optimized/favicon-32x32.png",
+        "48": "images/favicon/optimized/favicon-48x48.png",
+        "64": "images/favicon/optimized/favicon-64x64.png",
+        "128": "images/favicon/optimized/favicon-128x128.png"
+    },
+    "permissions": [
+        "activeTab",
+        "scripting"
+    ],
+    "action": {
+        "default_title": "Web Form Filler",
+        "default_icon": {
+            "16": "images/favicon/optimized/favicon-16x16.png",
+            "32": "images/favicon/optimized/favicon-32x32.png",
+            "48": "images/favicon/optimized/favicon-48x48.png"
+        }
+    },
+    "background": {
+        "scripts": [
+            "extension/Background.js"
+        ]
+    },
+    "browser_specific_settings": {
+        "gecko": {
+            "id": "webformfiller@yourdomain.com",
+            "data_collection_permissions": {
+                "required": [
+                    "none"
+                ]
+            }
+        }
+    }
+}
+```
+
+The example declares no data collection. Check [Mozilla’s data declaration requirements](https://extensionworkshop.com/documentation/develop/firefox-builtin-data-consent/) and change the declaration if your build collects or transmits data that must be disclosed.
+
+#### 3. Create the ZIP for Mozilla
+
+1. Inside `WebFormFiller-main`, select the files and folders shown below.
+2. Compress the selection into a new file named `webformfiller-firefox-1.0.0.zip`.
+3. Open the new ZIP and check that you can see `manifest.json` immediately. If you have to open a folder first, go back and compress the contents of that folder.
+
+```text
+webformfiller-firefox-1.0.0.zip
+├── manifest.json
+├── index.html
+├── LICENSE
+├── config/
+├── lookups/
+├── css/
+├── js/
+├── extension/
+└── images/
+```
+
+**Check the contents before uploading.** Mozilla receives the entire ZIP, including your JSON and CSV files. Remove credentials and confidential data. Anyone who receives the signed extension can inspect those files too.
+
+#### 4. Get your copy signed
+
+1. Open the [Mozilla Add-on Developer Hub](https://addons.mozilla.org/developers/) and sign in or create a Mozilla account.
+2. Select **Submit Your First Add-on** or **Submit a New Add-on**.
+3. Choose **On your own** to keep the extension unlisted.
+4. Upload the new ZIP you created in step 3. The original GitHub download has an extra folder around the extension.
+5. Complete Mozilla’s validation and submission process.
+6. Download the signed `.xpi` file when it becomes available.
+
+#### 5. Install and run the signed add-on
+
+1. In Firefox, open `about:addons` and select **Extensions**.
+2. Click the gear icon and choose **Install Add-on From File…**.
+3. Select your signed `.xpi` file and click **Add** when Firefox asks for confirmation.
+4. Open the [RoboForm test page](https://www.roboform.com/filling-test-all-fields) or a page you configured.
+5. Click the Firefox **Extensions** button and select **Web Form Filler**. The form opens in a new tab. Check that it says **Connected**.
+6. Restart Firefox and check `about:addons` to confirm Web Form Filler is still installed.
+
+#### Updating your signed copy
+
+Edit the files in your saved project folder. Keep the same extension ID and increase the `version` in `manifest.json`, for example from `1.0.0` to `1.0.1`. Create a new ZIP, upload it as a new version of your existing add-on in the Developer Hub and install the updated signed `.xpi`. This also applies to changes to bundled JSON or CSV files.
+
+### Firefox — Optional temporary testing
+
+To try changes before signing, open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on** and select the extracted `manifest.json`. Firefox removes this temporary installation on restart.
 
 ### Google Chrome
 
@@ -200,109 +296,6 @@ Add a website entry to the `websites` array in `ApplicationConfig.json`.
 ```
 
 For a development installation, copy `config/RoboFormConfig.json` to `config/ExampleConfig.json`, change the URL, fields and selectors, then reload the extension. For an installed Firefox package, rebuild and sign an update after editing bundled files.
-
-## Creating Your Own Firefox Extension
-
-Users can customise WebFormFiller with their own website configurations
-and lookup datasets before creating a permanently installed Firefox
-extension.
-
-### 1. Download the Project
-
-Download or clone the GitHub repository and extract it into a working
-directory.
-
-### 2. Customise the Configuration
-
-- Add your website configuration files to `config/`.
-- Register your websites in `config/ApplicationConfig.json`.
-- Add your CSV lookup datasets to `lookups/`.
-- Test your configurations using Firefox's temporary add-on feature.
-
-### 3. Update the Firefox Manifest
-
-In the Firefox packaging copy of `manifest.json`, merge the following property into the existing top-level object. Keep the other manifest properties, including `name`, `version` and `manifest_version`. If `browser_specific_settings` already exists, update its `gecko` section.
-
-```json
-{
-    "browser_specific_settings": {
-        "gecko": {
-            "id": "webformfiller@example.com",
-            "data_collection_permissions": {
-                "required": [
-                    "none"
-                ]
-            }
-        }
-    }
-}
-```
-
-Choose a unique extension ID for your own build and keep it for updates. Use `none` only if the extension meets [Mozilla’s data declaration requirements](https://extensionworkshop.com/documentation/develop/firefox-builtin-data-consent/) for that setting.
-Ensure the data collection declaration accurately reflects your
-extension's behaviour.
-
-### 4. Create the ZIP File
-
-Select the following files and directories from the project directory
-and compress them into a ZIP archive.
-
-```text
-webformfiller-firefox-1.0.0.zip
-├── manifest.json
-├── index.html
-├── LICENSE
-├── config/
-├── lookups/
-├── css/
-├── js/
-├── extension/
-└── images/
-```
-
-The `manifest.json` file must be located at the root of the ZIP
-archive. Do not compress the parent directory itself.
-
-Exclude development scripts, unnecessary files, credentials and
-confidential information.
-
-### 5. Sign the Extension
-
-1. Visit the [Mozilla Add-on Developer Hub](https://addons.mozilla.org/developers/).
-2. Sign in or create a Mozilla account.
-3. Select **Submit a New Add-on**.
-4. Select **On your own** for private distribution.
-5. Upload your ZIP archive.
-6. Complete Mozilla's validation and submission process.
-7. Download the signed `.xpi` file when available.
-
-Choosing **On your own** keeps the extension unlisted. Anyone with the signed file can still inspect its contents.
-
-The submitted package, including its configurations, is uploaded
-to Mozilla for signing.
-
-### 6. Install the Extension
-
-1. Open Firefox.
-2. Navigate to `about:addons`.
-3. Click the gear icon.
-4. Select **Install Add-on From File**.
-5. Select your signed `.xpi` file.
-6. Confirm installation.
-
-The extension will remain installed after restarting Firefox.
-
-### Updating Your Extension
-
-Follow these steps to update a signed installation.
-
-1. Modify the required files.
-2. Increment the version number in `manifest.json`.
-3. Create a new ZIP archive.
-4. Upload it as a new version of your existing add-on.
-5. Download and install the updated signed `.xpi` file.
-
-Retain the same extension ID when submitting updates.
 
 ## Supported Field Types
 
