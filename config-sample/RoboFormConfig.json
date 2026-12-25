@@ -1,0 +1,202 @@
+{
+    "url": "https://www.roboform.com/filling-test-all-fields",
+    "forms": [
+        {
+            "id": "CustomerDetails",
+            "name": "Customer Details",
+            "sections": [
+                {
+                    "title": "Customer Details",
+                    "fields": [
+                        {
+                            "id": "first_name",
+                            "label": "First Name",
+                            "type": "text",
+                            "required": true
+                        },
+                        {
+                            "id": "last_name",
+                            "label": "Last Name",
+                            "type": "text",
+                            "required": true
+                        },
+                        {
+                            "id": "mobile",
+                            "label": "Mobile",
+                            "type": "tel"
+                        },
+                        {
+                            "id": "landline",
+                            "label": "Landline",
+                            "type": "tel"
+                        },
+                        {
+                            "id": "email",
+                            "label": "Email",
+                            "type": "email"
+                        }
+                    ]
+                },
+                {
+                    "title": "Address Details",
+                    "fields": [
+                        {
+                            "id": "address",
+                            "label": "Street Address",
+                            "type": "lookup",
+                            "source": "Streets.csv",
+                            "search_fields": [
+                                "Street",
+                                "Suburb"
+                            ],
+                            "display": "{Street}, {Suburb}, {City}, {Postcode}",
+                            "ignore_leading_number": true,
+                            "preserve_leading_number": true,
+                            "allow_free_text": true,
+                            "auto_select": false,
+                            "populate": {
+                                "Street": "address",
+                                "Suburb": "suburb",
+                                "City": "city",
+                                "Postcode": "postcode"
+                            }
+                        },
+                        {
+                            "id": "suburb",
+                            "label": "Suburb",
+                            "type": "text"
+                        },
+                        {
+                            "id": "city",
+                            "label": "City",
+                            "type": "text",
+                            "default": "Christchurch"
+                        },
+                        {
+                            "id": "postcode",
+                            "label": "Postcode",
+                            "type": "text"
+                        },
+                        {
+                            "id": "country",
+                            "label": "Country",
+                            "type": "constant",
+                            "value": "New Zealand",
+                            "visible": false
+                        }
+                    ]
+                },
+                {
+                    "title": "Additional Information",
+                    "fields": [
+                        {
+                            "id": "notes",
+                            "label": "Notes",
+                            "type": "textarea",
+                            "rows": 4
+                        }
+                    ]
+                }
+            ],
+            "mappings": [
+                {
+                    "value": "{first_name}",
+                    "targets": [
+                        "input[name='02frstname']"
+                    ]
+                },
+                {
+                    "value": "{last_name}",
+                    "targets": [
+                        "input[name='04lastname']"
+                    ]
+                },
+                {
+                    "value": "{first_name} {last_name}",
+                    "targets": [
+                        "input[name='04fullname']",
+                        "input[name='05_company']"
+                    ]
+                },
+                {
+                    "value": "{mobile}",
+                    "targets": [
+                        "input[name='23cellphon']"
+                    ]
+                },
+                {
+                    "value": "{landline}",
+                    "targets": [
+                        "input[name='20homephon']"
+                    ]
+                },
+                {
+                    "value": "{email}",
+                    "targets": [
+                        "input[name='24emailadr']"
+                    ]
+                },
+                {
+                    "value": "{address}",
+                    "targets": [
+                        "input[name='10address1']"
+                    ]
+                },
+                {
+                    "value": "{suburb}",
+                    "targets": [
+                        "input[name='11address2']"
+                    ]
+                },
+                {
+                    "value": "{city}",
+                    "targets": [
+                        "input[name='13adr_city']"
+                    ]
+                },
+                {
+                    "value": "{postcode}",
+                    "targets": [
+                        "input[name='16addr_zip']"
+                    ]
+                },
+                {
+                    "value": "{country}",
+                    "targets": [
+                        "input[name='15_country']"
+                    ]
+                },
+                {
+                    "value": "{notes}",
+                    "targets": [
+                        "input[name='72__commnt']"
+                    ]
+                }
+            ],
+            "buttons": [
+                {
+                    "label": "Clear",
+                    "steps": [
+                        {
+                            "action": "clear"
+                        }
+                    ]
+                },
+                {
+                    "label": "Fill Form",
+                    "steps": [
+                        {
+                            "action": "validate"
+                        },
+                        {
+                            "action": "populate"
+                        },
+                        {
+                            "action": "focus_tab"
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}
