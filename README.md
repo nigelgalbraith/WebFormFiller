@@ -439,6 +439,17 @@ Python 3 is required only when using the optional build and image optimisation u
 
 The extension itself runs without Python, external JavaScript libraries or a local server.
 
+## Lookup Data Attribution
+
+ChristchurchStreets.csv is derived from Christchurch City Council's
+[Street Address Full (OpenData)](https://opendata-christchurchcity.hub.arcgis.com/datasets/ChristchurchCity::street-address-full-opendata/explore) dataset.
+
+Licensed under [Creative Commons Attribution 4.0 International
+(CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/).
+
+The original dataset has been filtered, deduplicated and reformatted
+for use with Web Form Filler.
+
 ## Author
 
 **Nigel Galbraith**

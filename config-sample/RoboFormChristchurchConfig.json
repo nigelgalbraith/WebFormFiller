@@ -44,7 +44,7 @@
                             "id": "address",
                             "label": "Street Address",
                             "type": "lookup",
-                            "source": "Streets.csv",
+                            "source": "ChristchurchStreets.csv",
                             "search_fields": [
                                 "Street",
                                 "Suburb"
