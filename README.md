@@ -13,18 +13,18 @@ Designed to simplify repetitive data entry by allowing information to be entered
 - Automatic website identification.
 - CSV autocomplete and lookup functionality.
 - Multiple destination field mapping.
-- Combined and calculated field values.
+- Combined field values using templates.
 - Configurable default and fixed values.
 - Input validation.
 - Configurable workflow buttons.
 - Sequential workflow execution.
-- Existing field overwrite protection.
+- Overwrite protection for populated fields during the `populate` step.
 - Local configuration and lookup files.
 - No external JavaScript libraries required.
 
 ## Browser Support
 
-Designed for:
+The project targets these browsers.
 
 - Mozilla Firefox
 - Google Chrome
@@ -78,13 +78,17 @@ development server.
 
 ### Linux
 
-    python3 StartWebFormFiller.py
+```bash
+python3 StartWebFormFiller.py
+```
 
 ### Windows
 
-    python StartWebFormFiller.py
+```bat
+python StartWebFormFiller.py
+```
 
-Open http://127.0.0.1:8000 in your browser.
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000) and select **RoboForm**. Press **Ctrl+C** in the terminal to stop the server.
 
 Standalone mode supports testing the interface, configuration,
 theme switching and CSV autocomplete.
@@ -110,7 +114,7 @@ A sample configuration is included for the RoboForm test page.
 
 [Open RoboForm Test Page](https://www.roboform.com/filling-test-all-fields)
 
-The sample demonstrates:
+The sample demonstrates the following features.
 
 - Contact details.
 - Address autocomplete.
@@ -120,7 +124,7 @@ The sample demonstrates:
 - Input validation.
 - Workflow execution.
 
-The supplied sample workflow does not submit the form.
+Use fictional details. Type `123 Exa` into **Street Address** and select **Example Road** to check autocomplete. The sample workflow fills the page and switches back for review without submitting it.
 
 ## Project Structure
 
@@ -128,6 +132,7 @@ The supplied sample workflow does not submit the form.
 WebFormFiller/
 ├── index.html
 ├── manifest.json
+├── StartWebFormFiller.py
 ├── config/
 │   ├── ApplicationConfig.json
 │   └── RoboFormConfig.json
@@ -137,7 +142,7 @@ WebFormFiller/
 │   └── style.css
 ├── js/
 │   ├── app.js
-│   ├── themeToggle.js
+│   ├── themetoggle.js
 │   ├── core/
 │   ├── pages/
 │   └── panes/
@@ -159,7 +164,7 @@ All website-specific settings are defined in JSON configuration files.
 
 `config/ApplicationConfig.json`
 
-Controls:
+This file controls the following settings.
 
 - Application title.
 - Appearance settings.
@@ -170,7 +175,7 @@ Controls:
 
 ### Website Configuration
 
-Each website has its own configuration file containing:
+Each website has its own configuration file with these settings.
 
 - Website URL.
 - Available forms.
@@ -194,7 +199,7 @@ Add a website entry to the `websites` array in `ApplicationConfig.json`.
 }
 ```
 
-Create the corresponding website configuration file and reload the extension.
+For a development installation, copy `config/RoboFormConfig.json` to `config/ExampleConfig.json`, change the URL, fields and selectors, then reload the extension. For an installed Firefox package, rebuild and sign an update after editing bundled files.
 
 ## Creating Your Own Firefox Extension
 
@@ -216,21 +221,24 @@ directory.
 
 ### 3. Update the Firefox Manifest
 
-Add the following property to the top level of `manifest.json` if
-it is not already present.
+In the Firefox packaging copy of `manifest.json`, merge the following property into the existing top-level object. Keep the other manifest properties, including `name`, `version` and `manifest_version`. If `browser_specific_settings` already exists, update its `gecko` section.
 
 ```json
-"browser_specific_settings": {
-    "gecko": {
-        "id": "webformfiller@yourdomain.com",
-        "data_collection_permissions": {
-            "required": ["none"]
+{
+    "browser_specific_settings": {
+        "gecko": {
+            "id": "webformfiller@example.com",
+            "data_collection_permissions": {
+                "required": [
+                    "none"
+                ]
+            }
         }
     }
 }
 ```
 
-Replace the example extension ID with your own unique identifier.
+Choose a unique extension ID for your own build and keep it for updates. Use `none` only if the extension meets [Mozilla’s data declaration requirements](https://extensionworkshop.com/documentation/develop/firefox-builtin-data-consent/) for that setting.
 Ensure the data collection declaration accurately reflects your
 extension's behaviour.
 
@@ -260,7 +268,7 @@ confidential information.
 
 ### 5. Sign the Extension
 
-1. Visit https://addons.mozilla.org/developers/
+1. Visit the [Mozilla Add-on Developer Hub](https://addons.mozilla.org/developers/).
 2. Sign in or create a Mozilla account.
 3. Select **Submit a New Add-on**.
 4. Select **On your own** for private distribution.
@@ -268,7 +276,7 @@ confidential information.
 6. Complete Mozilla's validation and submission process.
 7. Download the signed `.xpi` file when available.
 
-Private distribution does not require a public Firefox Add-ons listing.
+Choosing **On your own** keeps the extension unlisted. Anyone with the signed file can still inspect its contents.
 
 The submitted package, including its configurations, is uploaded
 to Mozilla for signing.
@@ -286,7 +294,7 @@ The extension will remain installed after restarting Firefox.
 
 ### Updating Your Extension
 
-When changing packaged configurations or application files:
+Follow these steps to update a signed installation.
 
 1. Modify the required files.
 2. Increment the version number in `manifest.json`.
@@ -359,7 +367,7 @@ Field mappings define how entered information is transferred to website elements
 3. Select **Inspect**.
 4. Locate the corresponding HTML element.
 5. Right-click the element.
-6. Select **Copy → Copy selector**.
+6. Choose **Copy** and select the CSS selector option for your browser.
 7. Add the selector to the website configuration.
 
 Where possible, use stable and unique HTML attributes.
@@ -493,7 +501,7 @@ Only use trusted configuration files and websites you are authorised to interact
 
 ## Development
 
-WebFormFiller uses:
+WebFormFiller uses the following technologies.
 
 - HTML5
 - CSS3
@@ -502,7 +510,7 @@ WebFormFiller uses:
 - JSON configuration files
 - CSV lookup datasets
 
-Python and Pillow are only required if regenerating image assets.
+The optional standalone server uses Python 3. Regenerating image assets also requires Pillow. The extension itself runs without Python.
 
 ## Author
 
