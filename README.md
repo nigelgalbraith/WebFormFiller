@@ -4,6 +4,21 @@ A lightweight, configurable Firefox extension for filling web forms using JSON c
 
 Designed to simplify repetitive data entry by allowing information to be entered once and automatically populated across multiple website fields.
 
+## Installation
+
+1. Open the [Releases](../../releases/latest) page.
+2. Download the latest signed `.xpi` file under **Assets**.
+3. Open Firefox and navigate to `about:addons`.
+4. Click the gear icon and select **Install Add-on From File…**
+5. Select the downloaded `.xpi` file and confirm installation.
+
+Web Form Filler is a Mozilla-signed, unlisted Firefox extension. No Mozilla account is required for installation.
+
+## Distribution
+
+- `dist/` — Unsigned ZIP packages for Mozilla submission.
+- GitHub Releases — Signed `.xpi` packages ready for installation.
+
 ## Features
 
 - Configuration-driven form generation.
@@ -18,7 +33,8 @@ Designed to simplify repetitive data entry by allowing information to be entered
 - Input validation.
 - Configurable workflow buttons.
 - Sequential workflow execution.
-- Overwrite protection for populated fields during the `populate` step.
+- Configurable overwriting of existing website field values.
+- Persistent website connections during the browser session.
 - Local configuration and lookup files.
 - No external JavaScript libraries required.
 
@@ -387,6 +403,7 @@ WebFormFiller uses the following browser extension permissions.
 | activeTab | Temporary access to the selected browser tab |
 | scripting | Execute the configured website interactions |
 | tabs | Locate, open and manage the configured website tab |
+| storage | Maintain website connections during the browser session |
 | Optional HTTP/HTTPS host access | Request permission for the configured website when needed |
 - Form values are held in memory during use.
 - The application does not maintain a history of entered information.
