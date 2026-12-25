@@ -1,6 +1,6 @@
 # WebFormFiller
 
-A lightweight, configurable browser extension for filling web forms using JSON configurations, CSV lookups and custom workflows.
+A lightweight, configurable Firefox extension for filling web forms using JSON configurations, CSV lookups and custom workflows.
 
 Designed to simplify repetitive data entry by allowing information to be entered once and automatically populated across multiple website fields.
 
@@ -22,155 +22,96 @@ Designed to simplify repetitive data entry by allowing information to be entered
 - Local configuration and lookup files.
 - No external JavaScript libraries required.
 
-## Browser Support
+## Install WebFormFiller in Firefox
 
-The project targets these browsers.
+This repository is configured for **Firefox desktop**. The GitHub ZIP contains the source files. For a permanent installation, Firefox needs a Mozilla-signed `.xpi` file. You can get your own copy signed without listing it publicly. No Python server is required.
 
-- Mozilla Firefox
-- Google Chrome
-- Microsoft Edge
+**Already have a signed `.xpi`?** Skip to [Step 5](#5-install-the-signed-extension). You only need to sign a copy yourself if you are installing from source or changing bundled files.
 
-Cross-browser testing is currently in progress.
+### 1. Download and extract the repository
 
-## Installation
+1. On GitHub, click **Code → Download ZIP**.
+2. Extract `WebFormFiller-main.zip` and open the extracted folder containing `manifest.json`.
+3. Keep this folder for future updates.
 
-### Firefox — Permanent installation from GitHub
+To use the RoboForm example, leave the JSON and CSV files as supplied. To add your own websites, follow [Registering a Website](#registering-a-website) and put your CSV files in `lookups/` before packaging.
 
-To install your own customised copy permanently, package the project, have Mozilla sign it and install the signed `.xpi` file. The extension stays installed after Firefox restarts. You do not need a Python server or a public Firefox Add-ons listing.
+### 2. Give your copy a unique Firefox ID
 
-#### 1. Download and customise the project
-
-1. On GitHub, select **Code → Download ZIP**.
-2. Extract `WebFormFiller-main.zip` and open the `WebFormFiller-main` folder.
-3. To use the supplied RoboForm example, leave the configuration files unchanged. To add your own websites, put their JSON files in `config/`, register them in `config/ApplicationConfig.json` and put any CSV files in `lookups/`. See [Registering a Website](#registering-a-website).
-4. Keep this folder for future updates.
-
-#### 2. Prepare the Firefox manifest
-
-For this version of WebFormFiller, replace the contents of `manifest.json` in your extracted folder with the complete Firefox manifest below. Replace `webformfiller@yourdomain.com` with a unique ID for your copy, such as `webformfiller@your-github-username.github.io` with your own GitHub username. Keep that ID for all updates.
-
-```json
-{
-    "manifest_version": 3,
-    "name": "Web Form Filler",
-    "version": "1.0.0",
-    "description": "A lightweight browser extension for filling web forms using JSON configurations, CSV lookups and custom workflows.",
-    "icons": {
-        "16": "images/favicon/optimized/favicon-16x16.png",
-        "32": "images/favicon/optimized/favicon-32x32.png",
-        "48": "images/favicon/optimized/favicon-48x48.png",
-        "64": "images/favicon/optimized/favicon-64x64.png",
-        "128": "images/favicon/optimized/favicon-128x128.png"
-    },
-    "permissions": [
-        "activeTab",
-        "scripting"
-    ],
-    "action": {
-        "default_title": "Web Form Filler",
-        "default_icon": {
-            "16": "images/favicon/optimized/favicon-16x16.png",
-            "32": "images/favicon/optimized/favicon-32x32.png",
-            "48": "images/favicon/optimized/favicon-48x48.png"
-        }
-    },
-    "background": {
-        "scripts": [
-            "extension/Background.js"
-        ]
-    },
-    "browser_specific_settings": {
-        "gecko": {
-            "id": "webformfiller@yourdomain.com",
-            "data_collection_permissions": {
-                "required": [
-                    "none"
-                ]
-            }
-        }
-    }
-}
-```
-
-The example declares no data collection. Check [Mozilla’s data declaration requirements](https://extensionworkshop.com/documentation/develop/firefox-builtin-data-consent/) and change the declaration if your build collects or transmits data that must be disclosed.
-
-#### 3. Create the ZIP for Mozilla
-
-1. Inside `WebFormFiller-main`, select the files and folders shown below.
-2. Compress the selection into a new file named `webformfiller-firefox-1.0.0.zip`.
-3. Open the new ZIP and check that you can see `manifest.json` immediately. If you have to open a folder first, go back and compress the contents of that folder.
+Open `manifest.json` in a text editor. Under `browser_specific_settings` → `gecko`, find this line:
 
 ```text
-webformfiller-firefox-1.0.0.zip
-├── manifest.json
-├── index.html
-├── LICENSE
-├── config/
-├── lookups/
-├── css/
-├── js/
-├── extension/
-└── images/
+"id": "webformfiller@nigelgalbraith.github.io",
 ```
 
-**Check the contents before uploading.** Mozilla receives the entire ZIP, including your JSON and CSV files. Remove credentials and confidential data. Anyone who receives the signed extension can inspect those files too.
+Replace only `nigelgalbraith` with your own GitHub username. For example, if your username is `alex-example`, the line becomes:
 
-#### 4. Get your copy signed
+```text
+"id": "webformfiller@alex-example.github.io",
+```
+
+Save the file. Keep the comma and the rest of the manifest intact. Mozilla checks that the ID is unique. Keep the same ID for future versions of your copy.
+
+The supplied manifest declares no data collection. If you change how the extension collects or transmits data, review [Mozilla’s data declaration requirements](https://extensionworkshop.com/documentation/develop/firefox-builtin-data-consent/) before signing.
+
+### 3. Create the upload ZIP
+
+**Do not upload the ZIP downloaded from GitHub.** It puts `manifest.json` inside an extra folder, which causes Mozilla’s “manifest.json was not found” error.
+
+1. Inside the extracted folder, select these three files and six folders together.
+
+   ```text
+   manifest.json
+   index.html
+   LICENSE
+   config/
+   lookups/
+   css/
+   js/
+   extension/
+   images/
+   ```
+
+2. Right-click the selection and compress it into a new ZIP file, for example `webformfiller-firefox.zip`.
+3. Open the new ZIP. You should see `manifest.json` immediately, alongside `index.html`. If you see only a folder called `WebFormFiller-main`, repeat this step using the files inside that folder.
+
+**Check your data before uploading.** Mozilla receives the whole package, including the JSON and CSV files. Anyone with a copy of the extension can read them. Remove passwords, API keys and confidential data.
+
+### 4. Have Mozilla sign your copy
 
 1. Open the [Mozilla Add-on Developer Hub](https://addons.mozilla.org/developers/) and sign in or create a Mozilla account.
-2. Select **Submit Your First Add-on** or **Submit a New Add-on**.
-3. Choose **On your own** to keep the extension unlisted.
-4. Upload the new ZIP you created in step 3. The original GitHub download has an extra folder around the extension.
-5. Complete Mozilla’s validation and submission process.
-6. Download the signed `.xpi` file when it becomes available.
+2. Choose **Submit Your First Add-on** or **Submit a New Add-on**.
+3. Under **How to Distribute this Version**, select **On your own** and click **Continue**. This keeps your copy unlisted.
+4. Click **Select a file** and upload the new ZIP from step 3.
+5. Complete the validation and submission prompts. If Mozilla reports an error, correct it in the extracted files, recreate the ZIP and upload it again.
+6. Once Mozilla signs the extension, download the signed `.xpi` file from the Developer Hub.
 
-#### 5. Install and run the signed add-on
+### 5. Install the signed extension
 
-1. In Firefox, open `about:addons` and select **Extensions**.
-2. Click the gear icon and choose **Install Add-on From File…**.
-3. Select your signed `.xpi` file and click **Add** when Firefox asks for confirmation.
-4. Open the [RoboForm test page](https://www.roboform.com/filling-test-all-fields) or a page you configured.
-5. Click the Firefox **Extensions** button and select **Web Form Filler**. The form opens in a new tab. Check that it says **Connected**.
-6. Restart Firefox and check `about:addons` to confirm Web Form Filler is still installed.
+1. In Firefox, enter `about:addons` in the address bar and press Enter.
+2. Select **Extensions**, click the gear icon and choose **Install Add-on From File…**.
+3. Select the signed `.xpi` file and click **Add** to confirm.
+4. Restart Firefox. Open `about:addons` to verify that **Web Form Filler** is still installed.
 
-#### Updating your signed copy
+### 6. Check that it works
 
-Edit the files in your saved project folder. Keep the same extension ID and increase the `version` in `manifest.json`, for example from `1.0.0` to `1.0.1`. Create a new ZIP, upload it as a new version of your existing add-on in the Developer Hub and install the updated signed `.xpi`. This also applies to changes to bundled JSON or CSV files.
+1. Open the [RoboForm test page](https://www.roboform.com/filling-test-all-fields) in Firefox.
+2. With that tab active, click the **Extensions** puzzle-piece icon and choose **Web Form Filler**.
+3. Leave the original tab open. The new tab should show **Connected to RoboForm**.
+4. Enter a fictional first and last name. Type `123 Exa` in **Street Address** and choose **Example Road**.
+5. Click **Fill Form**. Firefox should return to the RoboForm tab with the fields filled for review. The sample workflow does not submit the form.
 
-### Firefox — Optional temporary testing
+### Updating your signed copy
 
-To try changes before signing, open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on** and select the extracted `manifest.json`. Firefox removes this temporary installation on restart.
+Edit the saved source files, keep your extension ID and increase the `version` in `manifest.json`, for example from `1.0.0` to `1.0.1`. Create a fresh ZIP as in step 3. In the Developer Hub, open your existing add-on and upload a new version. Install the newly signed `.xpi` as in step 5. This also applies to changes to bundled JSON and CSV files.
 
-### Google Chrome
+### Optional temporary testing
 
-1. Open Chrome.
-2. Navigate to `chrome://extensions/`.
-3. Enable **Developer mode**.
-4. Select **Load unpacked**.
-5. Select the project directory containing `manifest.json`.
+To try the extracted project before signing, open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on** and choose `manifest.json`. You can test the supplied example without changing the ID. Click **Reload** on the debugging page after editing your files. Firefox removes this temporary installation on restart.
 
-### Microsoft Edge
+## Optional standalone interface testing
 
-1. Open Edge.
-2. Navigate to `edge://extensions/`.
-3. Enable **Developer mode**.
-4. Select **Load unpacked**.
-5. Select the project directory containing `manifest.json`.
-
-## Usage
-
-1. Open a configured website.
-2. Click the Web Form Filler extension icon.
-3. The application opens in a new browser tab.
-4. Select the required form.
-5. Enter the required information.
-6. Execute the configured workflow.
-7. Review the populated website fields.
-
-## Standalone Interface Testing
-
-The application can also be launched using the included Python
-development server.
+For interface testing only, run the following command from the extracted project folder.
 
 ### Linux
 
@@ -191,36 +132,6 @@ theme switching and CSV autocomplete.
 
 The "Not connected" status is expected in standalone mode.
 Website population requires the browser extension.
-
-## Connecting to a Website
-
-1. Load the browser extension.
-2. Open a configured website.
-3. Click the browser's Extensions icon.
-4. Select Web Form Filler.
-5. The application opens in a new tab.
-6. Verify that the connection status displays Connected.
-
-The Python development server is not required when using
-the browser extension.
-
-## Example Configuration
-
-A sample configuration is included for the RoboForm test page.
-
-[Open RoboForm Test Page](https://www.roboform.com/filling-test-all-fields)
-
-The sample demonstrates the following features.
-
-- Contact details.
-- Address autocomplete.
-- Combined field values.
-- Multiple destination fields.
-- Fixed values.
-- Input validation.
-- Workflow execution.
-
-Use fictional details. Type `123 Exa` into **Street Address** and select **Example Road** to check autocomplete. The sample workflow fills the page and switches back for review without submitting it.
 
 ## Project Structure
 
