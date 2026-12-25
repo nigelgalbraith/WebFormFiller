@@ -3,7 +3,7 @@ import { isValidString } from "./helpers.js";
 import { getWorkflowSettings } from "./configmanager.js";
 import { mapForm, resolveValue } from "./fieldmapper.js";
 
-// STATE
+// CONSTANTS
 const BROWSER_ACTIONS = new Set([
   "click",
   "wait_for",
@@ -120,7 +120,6 @@ function resolveStep(step, values) {
 /** Executes a single configured workflow step */
 async function executeStep(step, context) {
   const {
-    websiteId,
     formId,
     tabId,
     settings,
@@ -154,13 +153,12 @@ async function executeStep(step, context) {
       if (!Number.isInteger(tabId)) {
         throw new Error("No target website connected.");
       }
-      const instructions = mapForm(websiteId, formId, values);
+      const instructions = mapForm(formId, values);
       if (!instructions.length) {
         throw new Error("No fields available to populate.");
       }
       return executeBrowserAction("populate", {
         tabId,
-        websiteId,
         instructions,
         timeout
       });
@@ -171,7 +169,6 @@ async function executeStep(step, context) {
       }
       const response = await executeBrowserAction(resolved.action, {
         tabId,
-        websiteId,
         step: resolved,
         timeout
       });
@@ -189,21 +186,23 @@ async function executeStep(step, context) {
 export function createWorkflowManager({ events, state }) {
   let running = false;
   let destroyed = false;
+  /** Reports whether a workflow is currently executing */
   function isRunning() {
     return running;
   }
+
+
+  /** Executes the workflow associated with a configured button */
   async function execute(button, formApi) {
     if (destroyed || running) return false;
     running = true;
     state.set("workflowRunning", true);
     try {
       validateWorkflow(button);
-      const websiteId = state.get("websiteId");
       const formId = state.get("formId");
       const tabId = state.get("tabId");
-      const settings = getWorkflowSettings(websiteId, formId);
+      const settings = getWorkflowSettings(formId);
       const context = {
-        websiteId,
         formId,
         tabId,
         settings,
@@ -256,8 +255,13 @@ export function createWorkflowManager({ events, state }) {
       if (!destroyed) state.set("workflowRunning", false);
     }
   }
+
+
+  /** Prevents further workflow execution */
   function destroy() {
     destroyed = true;
   }
+
+
   return { execute, isRunning, destroy };
 }

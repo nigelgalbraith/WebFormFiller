@@ -396,6 +396,46 @@ input[type="radio"] {
 /* =========================
    Pane: Website Selection
    ========================= */
+
+.pane-host--website-selection .file-selection {
+  display: grid;
+  grid-template-columns: 12rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.pane-host--website-selection .form-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 12rem;
+  min-height: 3rem;
+  padding: 0.7rem 0.8rem;
+  background: var(--surface-raised);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 0.625rem;
+  font: inherit;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.pane-host--website-selection .form-button:not(:disabled):hover {
+  background: var(--surface-button);
+  border-color: var(--accent);
+}
+
+.pane-host--website-selection .form-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.pane-host--website-selection .form-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .pane-host--website-selection .connection-status {
   display: inline-flex;
   align-items: center;
@@ -593,6 +633,59 @@ input[type="radio"] {
   .form-select,
   .form-textarea {
     padding: 0.6rem;
+  }
+
+  .workflow-button {
+    flex: 1;
+    min-width: 6rem;
+  }
+
+  .footer {
+    padding: 1rem;
+    margin: 1rem auto;
+  }
+}
+
+/* =========================
+   Responsive
+   ========================= */
+@media (max-width: 600px) {
+  .app {
+    max-width: 100%;
+    padding: 0.5rem;
+  }
+
+  .split {
+    gap: 0.5rem;
+  }
+
+  .pane {
+    width: 95%;
+    padding: 0.75rem;
+  }
+
+  .form-row {
+    grid-template-columns: 32% minmax(0, 1fr);
+    gap: 0.75rem;
+  }
+
+  .form-label {
+    font-size: 0.9rem;
+  }
+
+  .form-input,
+  .form-select,
+  .form-textarea {
+    padding: 0.6rem;
+  }
+
+  .pane-host--website-selection .file-selection {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+  }
+
+  .pane-host--website-selection .form-button {
+    width: 100%;
   }
 
   .workflow-button {

@@ -1,10 +1,9 @@
-// STATE
+// CONSTANTS
 const EXTENSION = globalThis.browser || globalThis.chrome;
 const APPLICATION_PATH = "index.html";
-const APPLICATION_CONFIG_PATH = "config/ApplicationConfig.json";
 const CONTENT_SCRIPT_PATH = "extension/Content.js";
 const DEFAULT_TIMEOUT = 10000;
-
+const PAGE_LOAD_TIMEOUT = 30000;
 const CONTENT_ACTIONS = new Set([
   "populate",
   "click",
@@ -14,30 +13,8 @@ const CONTENT_ACTIONS = new Set([
   "read"
 ]);
 
-// CONFIGURATION
-/** Loads a JSON configuration file from the extension directory */
-async function loadConfigurationFile(path) {
-  const url = EXTENSION.runtime.getURL(path);
-  const response = await fetch(url, { cache: "no-store" });
-  if (!response.ok) {
-    throw new Error(`Failed to load configuration: ${path}`);
-  }
-  return response.json();
-}
-
-
-/** Retrieves an enabled website configuration */
-async function getWebsiteConfiguration(websiteId) {
-  const config = await loadConfigurationFile(APPLICATION_CONFIG_PATH);
-  const website = config.websites.find((item) => {
-    return item.id === websiteId && item.enabled === true;
-  });
-  if (!website) {
-    throw new Error(`Website configuration unavailable: ${websiteId}`);
-  }
-  return loadConfigurationFile(website.config);
-}
-
+// STATE
+const APPLICATION_SESSIONS = new Map();
 
 // VALIDATION
 /** Checks whether the supplied URL is a supported website address */
@@ -48,6 +25,21 @@ function isSupportedUrl(url) {
   } catch {
     return false;
   }
+}
+
+
+/** Validates a supplied website configuration */
+function validateWebsiteConfiguration(config) {
+  if (!config || typeof config !== "object" || Array.isArray(config)) {
+    throw new Error("Invalid website configuration.");
+  }
+  if (!isSupportedUrl(config.url)) {
+    throw new Error("The website configuration contains an invalid URL.");
+  }
+  if (!Array.isArray(config.forms) || config.forms.length === 0) {
+    throw new Error("The website configuration contains no forms.");
+  }
+  return config;
 }
 
 
@@ -68,11 +60,17 @@ function matchesWebsite(tabUrl, configuredUrl) {
 
 /** Verifies that a message originates from the application page */
 function validateSender(sender) {
-  if (sender.id !== EXTENSION.runtime.id || !sender.url || !sender.tab) {
+  if (
+    sender.id !== EXTENSION.runtime.id ||
+    !sender.url ||
+    !Number.isInteger(sender.tab?.id)
+  ) {
     throw new Error("Invalid extension message source.");
   }
   const senderUrl = new URL(sender.url);
-  const applicationUrl = new URL(EXTENSION.runtime.getURL(APPLICATION_PATH));
+  const applicationUrl = new URL(
+    EXTENSION.runtime.getURL(APPLICATION_PATH)
+  );
   if (
     senderUrl.protocol !== applicationUrl.protocol ||
     senderUrl.host !== applicationUrl.host ||
@@ -80,43 +78,72 @@ function validateSender(sender) {
   ) {
     throw new Error("Unauthorised application page.");
   }
-  return senderUrl;
 }
 
 
-/** Retrieves the original target tab ID from the application URL */
+/** Checks whether website access has been granted */
+async function hasWebsitePermission(url) {
+  const origin = new URL(url).origin;
+  return EXTENSION.permissions.contains({
+    origins: [`${origin}/*`]
+  });
+}
+
+
+// SESSION MANAGEMENT
+/** Retrieves or creates the application session */
+function getApplicationSession(sender) {
+  validateSender(sender);
+  const applicationTabId = sender.tab.id;
+  if (!APPLICATION_SESSIONS.has(applicationTabId)) {
+    APPLICATION_SESSIONS.set(applicationTabId, {
+      targetTabId: null,
+      websiteConfig: null,
+      connectionId: 0
+    });
+  }
+  return APPLICATION_SESSIONS.get(applicationTabId);
+}
+
+
+/** Clears the currently connected website */
+function clearConnection(session) {
+  session.targetTabId = null;
+  session.websiteConfig = null;
+  session.connectionId++;
+}
+
+
+/** Retrieves the currently associated target tab ID */
 function getTargetTabId(sender) {
-  const senderUrl = validateSender(sender);
-  const value = senderUrl.searchParams.get("tabId");
-  if (!value || !/^\d+$/.test(value)) {
-    throw new Error("Target browser tab is missing.");
+  const session = getApplicationSession(sender);
+  if (!Number.isInteger(session.targetTabId)) {
+    throw new Error("No website is currently connected.");
   }
-  const tabId = Number(value);
-  if (!Number.isSafeInteger(tabId) || tabId < 0) {
-    throw new Error("Invalid target browser tab.");
-  }
-  if (
-    Number.isInteger(sender.tab.openerTabId) &&
-    sender.tab.openerTabId !== tabId
-  ) {
-    throw new Error("Target tab does not match the original website.");
-  }
-  return tabId;
+  return session.targetTabId;
+}
+
+
+/** Disconnects the currently associated website */
+function disconnectWebsite(sender) {
+  const session = getApplicationSession(sender);
+  clearConnection(session);
+  return {
+    success: true,
+    targetTab: null
+  };
 }
 
 
 // APPLICATION
-/** Opens the application in a new tab beside the selected website */
+/** Opens the application independently of the current website */
 async function openApplication(tab) {
   if (!Number.isInteger(tab.id)) return;
-  const url = new URL(EXTENSION.runtime.getURL(APPLICATION_PATH));
-  url.searchParams.set("tabId", String(tab.id));
   await EXTENSION.tabs.create({
-    url: url.href,
+    url: EXTENSION.runtime.getURL(APPLICATION_PATH),
     active: true,
     windowId: tab.windowId,
-    index: tab.index + 1,
-    openerTabId: tab.id
+    index: tab.index + 1
   });
 }
 
@@ -131,7 +158,7 @@ async function getTargetTab(tabId) {
     throw new Error("The target browser tab is no longer available.");
   }
   if (!tab.url) {
-    throw new Error("Website access unavailable. Reopen the extension from the target tab.");
+    throw new Error("Website access unavailable.");
   }
   if (!isSupportedUrl(tab.url)) {
     throw new Error("This browser page cannot be used as a target website.");
@@ -140,10 +167,100 @@ async function getTargetTab(tabId) {
 }
 
 
+/** Finds an existing browser tab matching the configured website */
+async function findWebsiteTab(websiteConfig, sender) {
+  const tabs = await EXTENSION.tabs.query({
+    windowId: sender.tab.windowId
+  });
+  return tabs.find((tab) => {
+    return tab.id !== sender.tab.id &&
+      matchesWebsite(tab.url, websiteConfig.url);
+  }) || null;
+}
+
+
+/** Waits for a browser tab to finish loading */
+async function waitForTabLoad(tabId, timeout = PAGE_LOAD_TIMEOUT) {
+  return new Promise((resolve, reject) => {
+    let completed = false;
+    let timer;
+    function cleanup() {
+      clearTimeout(timer);
+      EXTENSION.tabs.onUpdated.removeListener(onUpdated);
+      EXTENSION.tabs.onRemoved.removeListener(onRemoved);
+    }
+    function finish(error, tab) {
+      if (completed) return;
+      completed = true;
+      cleanup();
+      if (error) {
+        reject(error);
+      } else {
+        resolve(tab);
+      }
+    }
+    function onUpdated(updatedTabId, changeInfo, tab) {
+      if (updatedTabId !== tabId) return;
+      if (changeInfo.status === "complete") {
+        finish(null, tab);
+      }
+    }
+    function onRemoved(removedTabId) {
+      if (removedTabId !== tabId) return;
+      finish(new Error("The target website tab was closed."));
+    }
+    EXTENSION.tabs.onUpdated.addListener(onUpdated);
+    EXTENSION.tabs.onRemoved.addListener(onRemoved);
+    timer = setTimeout(() => {
+      finish(new Error("The target website took too long to load."));
+    }, timeout);
+    EXTENSION.tabs.get(tabId)
+      .then((tab) => {
+        if (tab.status === "complete") {
+          finish(null, tab);
+        }
+      })
+      .catch((error) => {
+        finish(error);
+      });
+  });
+}
+
+
 /** Returns the target tab information required by the application */
 async function getTargetTabInfo(sender) {
-  const tabId = getTargetTabId(sender);
-  const tab = await getTargetTab(tabId);
+  const session = getApplicationSession(sender);
+  if (!Number.isInteger(session.targetTabId)) {
+    return {
+      success: true,
+      targetTab: null
+    };
+  }
+  const connectionId = session.connectionId;
+  let tab;
+  try {
+    tab = await getTargetTab(session.targetTabId);
+    if (!matchesWebsite(tab.url, session.websiteConfig?.url)) {
+      throw new Error("The target tab no longer matches the configured website.");
+    }
+    if (!await hasWebsitePermission(tab.url)) {
+      throw new Error("Website access permission is unavailable.");
+    }
+  } catch {
+    if (session.connectionId === connectionId) {
+      clearConnection(session);
+    }
+    return {
+      success: true,
+      targetTab: null
+    };
+  }
+  if (session.connectionId !== connectionId) {
+    return {
+      success: true,
+      targetTab: null
+    };
+  }
   return {
     success: true,
     targetTab: {
@@ -155,16 +272,69 @@ async function getTargetTabInfo(sender) {
 }
 
 
+/** Opens or connects to the website defined in the configuration */
+async function connectWebsite(message, sender) {
+  const session = getApplicationSession(sender);
+  clearConnection(session);
+  const connectionId = session.connectionId;
+  const websiteConfig = validateWebsiteConfiguration(
+    message.websiteConfig
+  );
+  if (!await hasWebsitePermission(websiteConfig.url)) {
+    throw new Error("Website access permission has not been granted.");
+  }
+  let tab = await findWebsiteTab(websiteConfig, sender);
+  if (!tab) {
+    tab = await EXTENSION.tabs.create({
+      url: websiteConfig.url,
+      active: false,
+      windowId: sender.tab.windowId,
+      index: sender.tab.index + 1,
+      openerTabId: sender.tab.id
+    });
+  }
+  tab = await waitForTabLoad(tab.id);
+  if (!matchesWebsite(tab.url, websiteConfig.url)) {
+    throw new Error("The website redirected away from the configured page.");
+  }
+  if (
+    session.connectionId !== connectionId ||
+    APPLICATION_SESSIONS.get(sender.tab.id) !== session
+  ) {
+    throw new Error("Website connection was cancelled.");
+  }
+  await injectContentScript(tab.id);
+  if (
+    session.connectionId !== connectionId ||
+    APPLICATION_SESSIONS.get(sender.tab.id) !== session
+  ) {
+    throw new Error("Website connection was cancelled.");
+  }
+  session.targetTabId = tab.id;
+  session.websiteConfig = websiteConfig;
+  return getTargetTabInfo(sender);
+}
+
+
 /** Activates the target tab and brings its browser window into focus */
 async function focusTargetTab(tab) {
-  await EXTENSION.tabs.update(tab.id, { active: true });
-  await EXTENSION.windows.update(tab.windowId, { focused: true });
-  return { success: true };
+  await EXTENSION.tabs.update(tab.id, {
+    active: true
+  });
+  await EXTENSION.windows.update(tab.windowId, {
+    focused: true
+  });
+  return {
+    success: true
+  };
 }
 
 
 /** Navigates within the configured website */
 async function navigateTargetTab(tab, step, websiteConfig) {
+  if (typeof step?.url !== "string" || !step.url.trim()) {
+    throw new Error("Navigation URL is missing.");
+  }
   const destination = new URL(step.url, tab.url);
   const configured = new URL(websiteConfig.url);
   if (!isSupportedUrl(destination.href)) {
@@ -180,6 +350,21 @@ async function navigateTargetTab(tab, step, websiteConfig) {
     success: true,
     url: destination.href
   };
+}
+
+
+/** Removes closed application sessions and disconnected target tabs */
+function onTabRemoved(tabId) {
+  const applicationSession = APPLICATION_SESSIONS.get(tabId);
+  if (applicationSession) {
+    clearConnection(applicationSession);
+    APPLICATION_SESSIONS.delete(tabId);
+  }
+  for (const session of APPLICATION_SESSIONS.values()) {
+    if (session.targetTabId === tabId) {
+      clearConnection(session);
+    }
+  }
 }
 
 
@@ -225,14 +410,28 @@ async function sendContentAction(tab, message, websiteConfig) {
 // WORKFLOW
 /** Validates and routes a workflow action to the appropriate handler */
 async function executeWorkflowAction(message, sender) {
+  const session = getApplicationSession(sender);
   const tabId = getTargetTabId(sender);
+  const connectionId = session.connectionId;
   if (message.tabId !== tabId) {
-    throw new Error("Workflow target does not match the original browser tab.");
+    throw new Error("Workflow target does not match the connected browser tab.");
   }
-  const websiteConfig = await getWebsiteConfiguration(message.websiteId);
+  if (!session.websiteConfig) {
+    throw new Error("No website configuration has been loaded.");
+  }
+  const websiteConfig = session.websiteConfig;
   const tab = await getTargetTab(tabId);
   if (!matchesWebsite(tab.url, websiteConfig.url)) {
     throw new Error("The target tab no longer matches the configured website.");
+  }
+  if (!await hasWebsitePermission(tab.url)) {
+    throw new Error("Website access permission is unavailable.");
+  }
+  if (
+    session.connectionId !== connectionId ||
+    APPLICATION_SESSIONS.get(sender.tab.id) !== session
+  ) {
+    throw new Error("The website connection has changed.");
   }
   switch (message.action) {
     case "focus_tab":
@@ -254,6 +453,10 @@ async function handleMessage(message, sender) {
   switch (message.type) {
     case "target:get":
       return getTargetTabInfo(sender);
+    case "target:connect":
+      return connectWebsite(message, sender);
+    case "target:disconnect":
+      return disconnectWebsite(sender);
     case "workflow:execute":
       return executeWorkflowAction(message, sender);
     default:
@@ -265,7 +468,12 @@ async function handleMessage(message, sender) {
 /** Handles asynchronous messages from the application page */
 function onMessage(message, sender, sendResponse) {
   if (!message || typeof message !== "object") return false;
-  if (!["target:get", "workflow:execute"].includes(message.type)) {
+  if (![
+    "target:get",
+    "target:connect",
+    "target:disconnect",
+    "workflow:execute"
+  ].includes(message.type)) {
     return false;
   }
   handleMessage(message, sender)
@@ -283,6 +491,7 @@ function onMessage(message, sender, sendResponse) {
 
 
 // INITIALISE
-/** Registers the extension toolbar button and message listener */
+/** Registers the extension toolbar button and message listeners */
 EXTENSION.action.onClicked.addListener(openApplication);
 EXTENSION.runtime.onMessage.addListener(onMessage);
+EXTENSION.tabs.onRemoved.addListener(onTabRemoved);

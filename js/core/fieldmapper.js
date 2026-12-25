@@ -2,7 +2,7 @@
 import { isValidString, isEmptyValue } from "./helpers.js";
 import { getFormConfig, getWorkflowSettings } from "./configmanager.js";
 
-// STATE
+// CONSTANTS
 const PLACEHOLDER_PATTERN = /\{([^{}]+)\}/g;
 const SINGLE_FIELD_PATTERN = /^\{([^{}]+)\}$/;
 
@@ -93,9 +93,9 @@ export function buildMappings(mappings, values, overwriteExisting = false) {
 
 
 /** Builds website population instructions from the selected form configuration */
-export function mapForm(websiteId, formId, values) {
-  const formConfig = getFormConfig(websiteId, formId);
-  const workflowSettings = getWorkflowSettings(websiteId, formId);
+export function mapForm(formId, values) {
+  const formConfig = getFormConfig(formId);
+  const workflowSettings = getWorkflowSettings(formId);
   return buildMappings(
     formConfig.mappings,
     values,

@@ -1,8 +1,11 @@
 // IMPORTS
-import { fetchText, el, clearHost } from "./helpers.js";
+import { el, clearHost } from "./helpers.js";
+import { getLookupFile, readLookupFile } from "./configmanager.js";
+
+// CONSTANTS
+const LEADING_NUMBER_PATTERN = /^\s*(\d+[a-z]?(?:[/-]\d+[a-z]?)*)\s+/i;
 
 // STATE
-const LEADING_NUMBER_PATTERN = /^\s*(\d+[a-z]?(?:[/-]\d+[a-z]?)*)\s+/i;
 const lookupCache = new Map();
 let activeLookup = null;
 
@@ -65,15 +68,18 @@ function parseCsv(content) {
 
 
 // LOAD
-/** Loads and caches a CSV dataset in memory */
+/** Loads and caches a locally registered CSV dataset */
 async function loadCsvFile(filePath) {
-  if (lookupCache.has(filePath)) return lookupCache.get(filePath);
-  const request = fetchText(filePath).then(parseCsv);
-  lookupCache.set(filePath, request);
+  const file = getLookupFile(filePath);
+  if (lookupCache.has(file)) {
+    return lookupCache.get(file);
+  }
+  const request = readLookupFile(filePath).then(parseCsv);
+  lookupCache.set(file, request);
   try {
     return await request;
   } catch (error) {
-    lookupCache.delete(filePath);
+    lookupCache.delete(file);
     throw new Error(`Failed to load ${filePath}: ${error.message}`);
   }
 }
@@ -353,5 +359,6 @@ export async function attachLookup(input, settings, setFieldValue) {
 // CACHE
 /** Clears all cached lookup datasets */
 export function clearLookupCache() {
+  closeSuggestions();
   lookupCache.clear();
 }

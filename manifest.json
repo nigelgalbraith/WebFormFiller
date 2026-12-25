@@ -12,7 +12,12 @@
     },
     "permissions": [
         "activeTab",
-        "scripting"
+        "scripting",
+        "tabs"
+    ],
+    "optional_host_permissions": [
+        "http://*/*",
+        "https://*/*"
     ],
     "action": {
         "default_title": "Web Form Filler",

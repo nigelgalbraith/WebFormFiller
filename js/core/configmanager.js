@@ -1,72 +1,56 @@
 // IMPORTS
-import { fetchJSON, isValidString } from "./helpers.js";
+import { isValidString } from "./helpers.js";
+
+// CONSTANTS
+const APPLICATION_CONFIG = {
+  application: {
+    title: "Web Form Filler"
+  },
+  appearance: {
+    font_family: "system-ui, sans-serif",
+    font_size: 16,
+    form_width: 800,
+    label_width: 200
+  },
+  lookup: {
+    minimum_characters: 3,
+    maximum_results: 10,
+    case_sensitive: false
+  },
+  workflow: {
+    default_timeout: 10000,
+    stop_on_error: true,
+    overwrite_existing: false
+  }
+};
 
 // STATE
-const APPLICATION_CONFIG_PATH = "config/ApplicationConfig.json";
-const websiteConfigs = new Map();
-let applicationConfig = null;
+let websiteConfig = null;
+let configurationName = null;
+const localFiles = new Map();
 
 // VALIDATION
-/** Validates the main application configuration */
-function validateApplicationConfig(config) {
-  if (!isValidString(config?.application?.title)) {
-    throw new Error("Application title is missing.");
-  }
-  if (!config.appearance) {
-    throw new Error("Appearance configuration is missing.");
-  }
-  if (!config.lookup) {
-    throw new Error("Lookup configuration is missing.");
-  }
-  if (!config.workflow) {
-    throw new Error("Workflow configuration is missing.");
-  }
-  if (!Array.isArray(config.websites) || config.websites.length === 0) {
-    throw new Error("No websites have been configured.");
-  }
-  const websiteIds = new Set();
-  for (const website of config.websites) {
-    if (!isValidString(website.id)) {
-      throw new Error("Website ID is missing.");
-    }
-    if (!isValidString(website.name)) {
-      throw new Error(`Website name is missing for ${website.id}.`);
-    }
-    if (!isValidString(website.config)) {
-      throw new Error(`Configuration path is missing for ${website.id}.`);
-    }
-    if (typeof website.enabled !== "boolean") {
-      throw new Error(`Invalid enabled setting for ${website.id}.`);
-    }
-    if (websiteIds.has(website.id)) {
-      throw new Error(`Duplicate website ID: ${website.id}`);
-    }
-    websiteIds.add(website.id);
-  }
-}
-
-
-/** Validates a website URL and its available forms */
-function validateWebsiteConfig(config, websiteId) {
+/** Validates the website URL and its available forms */
+function validateWebsiteConfig(config) {
   if (!isValidString(config?.url)) {
-    throw new Error(`Website URL is missing for ${websiteId}.`);
+    throw new Error("Website URL is missing.");
   }
   let websiteUrl;
   try {
     websiteUrl = new URL(config.url);
   } catch {
-    throw new Error(`Invalid website URL for ${websiteId}.`);
+    throw new Error("Invalid website URL.");
   }
   if (!["http:", "https:"].includes(websiteUrl.protocol)) {
-    throw new Error(`Unsupported website protocol for ${websiteId}.`);
+    throw new Error("Unsupported website protocol.");
   }
   if (!Array.isArray(config.forms) || config.forms.length === 0) {
-    throw new Error(`No forms configured for ${websiteId}.`);
+    throw new Error("No forms configured.");
   }
   const formIds = new Set();
   for (const form of config.forms) {
     if (!isValidString(form.id) || !isValidString(form.name)) {
-      throw new Error(`Invalid form definition in ${websiteId}.`);
+      throw new Error("Invalid form definition.");
     }
     if (formIds.has(form.id)) {
       throw new Error(`Duplicate form ID: ${form.id}`);
@@ -155,70 +139,133 @@ function validateButtons(form) {
 }
 
 
-// LOAD
-/** Loads the application configuration and all enabled websites */
+// PATH MANAGEMENT
+/** Normalises a relative local file path */
+function normalisePath(path) {
+  if (!isValidString(path)) {
+    throw new Error("Local file path is missing.");
+  }
+  const value = path.replace(/\\/g, "/");
+  if (
+    value.startsWith("/") ||
+    /^[a-z][a-z0-9+.-]*:/i.test(value)
+  ) {
+    throw new Error(`Absolute paths are not permitted: ${path}`);
+  }
+  const parts = [];
+  for (const part of value.split("/")) {
+    if (!part || part === ".") continue;
+    if (part === "..") {
+      if (parts.length === 0) {
+        throw new Error(`Path outside the selected folder: ${path}`);
+      }
+      parts.pop();
+      continue;
+    }
+    parts.push(part);
+  }
+  if (parts.length === 0) {
+    throw new Error(`Invalid local file path: ${path}`);
+  }
+  return parts.join("/");
+}
+
+
+/** Returns a file path relative to the selected folder */
+function getRelativeFilePath(file) {
+  if (!file.webkitRelativePath) {
+    return normalisePath(file.name);
+  }
+  const parts = file.webkitRelativePath
+    .replace(/\\/g, "/")
+    .split("/");
+  parts.shift();
+  return normalisePath(parts.join("/"));
+}
+
+
+// CONFIGURATION
+/** Initialises the application configuration */
 export async function loadConfiguration() {
-  const config = await fetchJSON(APPLICATION_CONFIG_PATH);
-  validateApplicationConfig(config);
-  const loadedWebsites = new Map();
-  for (const website of config.websites) {
-    if (!website.enabled) continue;
-    const websiteConfig = await fetchJSON(website.config);
-    validateWebsiteConfig(websiteConfig, website.id);
-    loadedWebsites.set(website.id, websiteConfig);
+  clearWebsiteConfig();
+  return APPLICATION_CONFIG;
+}
+
+
+/** Clears the active website configuration and lookup files */
+export function clearWebsiteConfig() {
+  websiteConfig = null;
+  configurationName = null;
+  localFiles.clear();
+}
+
+
+/** Loads a single website configuration from a local JSON file */
+export async function loadWebsiteConfig(file) {
+  if (!file || typeof file.text !== "function") {
+    throw new Error("No configuration file selected.");
   }
-  if (loadedWebsites.size === 0) {
-    throw new Error("No enabled websites found.");
+  if (!/\.json$/i.test(file.name)) {
+    throw new Error("Please select a JSON configuration file.");
   }
-  applicationConfig = config;
-  websiteConfigs.clear();
-  for (const [id, websiteConfig] of loadedWebsites) {
-    websiteConfigs.set(id, websiteConfig);
+  let config;
+  try {
+    const content = await file.text();
+    config = JSON.parse(content.replace(/^\uFEFF/, ""));
+  } catch (error) {
+    throw new Error(`Failed to read configuration: ${error.message}`);
   }
-  return applicationConfig;
+  validateWebsiteConfig(config);
+  clearWebsiteConfig();
+  websiteConfig = config;
+  configurationName = file.name;
+  return websiteConfig;
+}
+
+
+/** Checks whether a website configuration is loaded */
+export function hasWebsiteConfig() {
+  return websiteConfig !== null;
+}
+
+
+/** Returns the active configuration filename */
+export function getConfigurationName() {
+  return configurationName;
 }
 
 
 // RETRIEVE
-/** Returns the main application configuration */
+/** Returns the application configuration */
 export function getApplicationConfig() {
-  if (!applicationConfig) {
-    throw new Error("Configuration has not been initialised.");
-  }
-  return applicationConfig;
+  return APPLICATION_CONFIG;
 }
 
 
 /** Returns application appearance settings */
 export function getAppearanceSettings() {
-  return getApplicationConfig().appearance;
+  return APPLICATION_CONFIG.appearance;
 }
 
 
-/** Returns all enabled website definitions */
-export function getWebsites() {
-  return getApplicationConfig().websites.filter((website) => website.enabled);
-}
-
-
-/** Returns a loaded website configuration by ID */
-export function getWebsiteConfig(websiteId) {
-  if (!websiteConfigs.has(websiteId)) {
-    throw new Error(`Website configuration not found: ${websiteId}`);
+/** Returns the active website configuration */
+export function getWebsiteConfig() {
+  if (!websiteConfig) {
+    throw new Error("No website configuration loaded.");
   }
-  return websiteConfigs.get(websiteId);
+  return websiteConfig;
 }
 
 
-/** Returns all available forms for a website */
-export function getForms(websiteId) {
-  return getWebsiteConfig(websiteId).forms;
+/** Returns all available forms in the active configuration */
+export function getForms() {
+  return getWebsiteConfig().forms;
 }
 
 
 /** Returns a specific form configuration */
-export function getFormConfig(websiteId, formId) {
-  const form = getForms(websiteId).find((item) => item.id === formId);
+export function getFormConfig(formId) {
+  const form = getForms().find((item) => item.id === formId);
   if (!form) {
     throw new Error(`Form configuration not found: ${formId}`);
   }
@@ -227,49 +274,75 @@ export function getFormConfig(websiteId, formId) {
 
 
 /** Returns lookup defaults with website and field overrides */
-export function getLookupSettings(websiteId, field = {}) {
-  const websiteConfig = getWebsiteConfig(websiteId);
+export function getLookupSettings(field = {}) {
+  const config = getWebsiteConfig();
   return {
-    ...getApplicationConfig().lookup,
-    ...(websiteConfig.lookup || {}),
+    ...APPLICATION_CONFIG.lookup,
+    ...(config.lookup || {}),
     ...field
   };
 }
 
 
 /** Returns workflow defaults with website and form overrides */
-export function getWorkflowSettings(websiteId, formId) {
-  const websiteConfig = getWebsiteConfig(websiteId);
-  const formConfig = getFormConfig(websiteId, formId);
+export function getWorkflowSettings(formId) {
+  const config = getWebsiteConfig();
+  const form = getFormConfig(formId);
   return {
-    ...getApplicationConfig().workflow,
-    ...(websiteConfig.workflow || {}),
-    ...(formConfig.workflow || {})
+    ...APPLICATION_CONFIG.workflow,
+    ...(config.workflow || {}),
+    ...(form.workflow || {})
   };
 }
 
 
-// WEBSITE MATCHING
-/** Identifies a configured website using the target browser tab URL */
-export function findWebsiteByUrl(url) {
-  let targetUrl;
-  try {
-    targetUrl = new URL(url);
-  } catch {
-    return null;
-  }
-  const targetPath = targetUrl.pathname.replace(/\/+$/, "");
-  for (const website of getWebsites()) {
-    const config = getWebsiteConfig(website.id);
-    const configuredUrl = new URL(config.url);
-    const configuredPath = configuredUrl.pathname.replace(/\/+$/, "");
-    if (
-      targetUrl.origin === configuredUrl.origin &&
-      targetPath === configuredPath &&
-      (!configuredUrl.hash || targetUrl.hash === configuredUrl.hash)
-    ) {
-      return website;
+// LOCAL LOOKUPS
+/** Registers CSV lookup files from a selected local folder */
+export function loadLookupFiles(files) {
+  getWebsiteConfig();
+  const selectedFiles = Array.from(files || []);
+  const loadedFiles = new Map();
+  for (const file of selectedFiles) {
+    if (!/\.csv$/i.test(file.name)) continue;
+    const path = getRelativeFilePath(file);
+    if (loadedFiles.has(path)) {
+      throw new Error(`Duplicate lookup file: ${path}`);
     }
+    loadedFiles.set(path, file);
   }
-  return null;
+  if (loadedFiles.size === 0) {
+    throw new Error("No CSV lookup files found.");
+  }
+  localFiles.clear();
+  for (const [path, file] of loadedFiles) {
+    localFiles.set(path, file);
+  }
+  return localFiles.size;
+}
+
+
+/** Returns a locally registered CSV lookup file */
+export function getLookupFile(path) {
+  getWebsiteConfig();
+  const resolvedPath = normalisePath(path);
+  if (!/\.csv$/i.test(resolvedPath)) {
+    throw new Error(`Unsupported lookup file type: ${resolvedPath}`);
+  }
+  const file = localFiles.get(resolvedPath);
+  if (!file) {
+    throw new Error(`Lookup file not found: ${resolvedPath}`);
+  }
+  return file;
+}
+
+
+/** Reads the contents of a local CSV lookup file */
+export async function readLookupFile(path) {
+  const file = getLookupFile(path);
+  try {
+    const content = await file.text();
+    return content.replace(/^\uFEFF/, "");
+  } catch (error) {
+    throw new Error(`Failed to read lookup file ${path}: ${error.message}`);
+  }
 }

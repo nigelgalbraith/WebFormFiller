@@ -3,7 +3,7 @@ import { el, renderHostTitle } from "../core/helpers.js";
 import { getLookupSettings } from "../core/configmanager.js";
 import { attachLookup, closeSuggestions } from "../core/lookupmanager.js";
 
-// STATE
+// CONSTANTS
 const PANE_CLASS = "pane pane-host--form-section";
 const GRID_CLASS = "form-grid";
 const ROW_CLASS = "form-row";
@@ -199,7 +199,13 @@ function buildFieldRow(field) {
   }
   container.appendChild(error);
   row.appendChild(container);
-  return { config: field, row, element, error };
+  return {
+    config: field,
+    row,
+    element,
+    error,
+    lookupError: null
+  };
 }
 
 
@@ -255,6 +261,10 @@ function setFieldError(field, message) {
 
 /** Removes an existing validation message */
 function clearFieldError(field) {
+  if (field.lookupError) {
+    setFieldError(field, field.lookupError);
+    return;
+  }
   field.element.removeAttribute("aria-invalid");
   field.error.textContent = "";
 }
@@ -264,7 +274,12 @@ function clearFieldError(field) {
 function validateField(field) {
   const { config, element, row } = field;
   clearFieldError(field);
-  if (row.hidden || element.disabled || element.readOnly) return true;
+  if (row.hidden || config.disabled || element.readOnly) return true;
+  if (field.lookupError) {
+    setFieldError(field, field.lookupError);
+    return false;
+  }
+  if (element.disabled) return true;
   const value = readFieldValue(field);
   if (config.required && (value === "" || value === false)) {
     setFieldError(field, `${config.label || config.id} is required.`);
@@ -281,12 +296,14 @@ function validateField(field) {
 // PANE
 /** Builds a reusable form section from its JSON configuration */
 export async function buildFormSectionPane(settings, api) {
-  const { events, state } = api;
+  const { events } = api;
   const host = el("section", PANE_CLASS);
   const grid = el("div", GRID_CLASS);
   const fields = new Map();
   const cleanups = [];
-  const websiteId = state.get("websiteId");
+  const lookupCleanups = new Map();
+  let lookupVersion = 0;
+  let destroyed = false;
   if (settings.title) renderHostTitle(host, settings.title);
   host.appendChild(grid);
 
@@ -296,6 +313,7 @@ export async function buildFormSectionPane(settings, api) {
     return fields.has(fieldId);
   }
 
+
   /** Retrieves the value of an individual field */
   function getFieldValue(fieldId) {
     const field = fields.get(fieldId);
@@ -303,12 +321,14 @@ export async function buildFormSectionPane(settings, api) {
     return readFieldValue(field);
   }
 
+
   /** Updates an individual field in this pane */
   function setFieldValue(fieldId, value) {
     const field = fields.get(fieldId);
     if (!field) throw new Error(`Field not found: ${fieldId}`);
     writeFieldValue(field, value);
   }
+
 
   /** Returns the current values of all fields in this pane */
   function getValues() {
@@ -319,6 +339,7 @@ export async function buildFormSectionPane(settings, api) {
     return values;
   }
 
+
   // FORM OPERATIONS
   /** Restores this pane to its configured defaults */
   function clearForm() {
@@ -327,6 +348,7 @@ export async function buildFormSectionPane(settings, api) {
       resetField(field);
     }
   }
+
 
   /** Validates all fields and optionally focuses the first invalid field */
   function validateForm(focusInvalid = true) {
@@ -339,6 +361,7 @@ export async function buildFormSectionPane(settings, api) {
     if (firstInvalid && focusInvalid) firstInvalid.focus();
     return firstInvalid === null;
   }
+
 
   // EVENTS
   /** Registers field input and change handlers */
@@ -360,6 +383,7 @@ export async function buildFormSectionPane(settings, api) {
     });
   }
 
+
   // LOOKUPS
   /** Populates lookup destinations within this pane or another pane */
   function populateLookupField(fieldId, value) {
@@ -373,29 +397,77 @@ export async function buildFormSectionPane(settings, api) {
     api.setFieldValue(fieldId, value);
   }
 
-  /** Attaches CSV autocomplete to configured lookup fields */
+
+  /** Removes existing autocomplete handlers */
+  function clearLookups() {
+    closeSuggestions();
+    for (const cleanup of lookupCleanups.values()) {
+      cleanup();
+    }
+    lookupCleanups.clear();
+  }
+
+
+  /** Attaches local CSV autocomplete to configured lookup fields */
   async function initialiseLookups() {
+    if (destroyed) return;
+    const version = ++lookupVersion;
+    clearLookups();
     for (const field of fields.values()) {
       if (field.config.type !== "lookup") continue;
-      const lookupSettings = getLookupSettings(websiteId, field.config);
-      const cleanup = await attachLookup(
-        field.element,
-        lookupSettings,
-        populateLookupField
-      );
-      cleanups.push(cleanup);
+      field.lookupError = "Loading lookup data...";
+      field.element.readOnly = true;
+      setFieldError(field, field.lookupError);
+    }
+    for (const field of fields.values()) {
+      if (destroyed || version !== lookupVersion) return;
+      if (field.config.type !== "lookup") continue;
+      try {
+        const lookupSettings = getLookupSettings(field.config);
+        const cleanup = await attachLookup(
+          field.element,
+          lookupSettings,
+          populateLookupField
+        );
+        if (destroyed || version !== lookupVersion) {
+          cleanup();
+          return;
+        }
+        lookupCleanups.set(field.config.id, cleanup);
+        field.lookupError = null;
+        field.element.readOnly = Boolean(field.config.readonly);
+        field.element.setCustomValidity("");
+        clearFieldError(field);
+      } catch (error) {
+        if (destroyed || version !== lookupVersion) return;
+        field.lookupError = error.message;
+        field.element.readOnly = Boolean(field.config.readonly);
+        field.element.setCustomValidity("");
+        setFieldError(field, field.lookupError);
+      }
     }
   }
+
+
+  /** Reloads autocomplete when the local lookup folder changes */
+  function onLookupChange() {
+    return initialiseLookups();
+  }
+
 
   // CLEANUP
   /** Removes field listeners, autocomplete handlers and field references */
   function destroy() {
+    destroyed = true;
+    lookupVersion++;
+    clearLookups();
     for (let index = cleanups.length - 1; index >= 0; index--) {
       cleanups[index]();
     }
     cleanups.length = 0;
     fields.clear();
   }
+
 
   // INITIALISE
   /** Creates configured fields and initialises their lookup controls */
@@ -407,6 +479,8 @@ export async function buildFormSectionPane(settings, api) {
       grid.appendChild(field.row);
     }
     host.hidden = settings.fields.every((field) => field.visible === false);
+    const offLookup = events.on("lookup:changed", onLookupChange);
+    cleanups.push(offLookup);
     await initialiseLookups();
   } catch (error) {
     destroy();

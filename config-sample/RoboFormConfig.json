@@ -44,7 +44,7 @@
                             "id": "address",
                             "label": "Street Address",
                             "type": "lookup",
-                            "source": "lookups/Streets.csv",
+                            "source": "Streets.csv",
                             "search_fields": [
                                 "Street",
                                 "Suburb"

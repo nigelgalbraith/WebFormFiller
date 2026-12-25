@@ -7,10 +7,10 @@ Designed to simplify repetitive data entry by allowing information to be entered
 ## Features
 
 - Configuration-driven form generation.
-- Multiple website and form configurations.
+- One external JSON configuration per website, supporting multiple forms.
 - Dynamic pane-based interface.
 - Light and dark mode.
-- Automatic website identification.
+- Automatic connection to the configured website.
 - CSV autocomplete and lookup functionality.
 - Multiple destination field mapping.
 - Combined field values using templates.
@@ -22,116 +22,89 @@ Designed to simplify repetitive data entry by allowing information to be entered
 - Local configuration and lookup files.
 - No external JavaScript libraries required.
 
-## Install WebFormFiller in Firefox
+## Getting Started
 
-This repository is configured for **Firefox desktop**. The GitHub ZIP contains the source files. For a permanent installation, Firefox needs a Mozilla-signed `.xpi` file. You can get your own copy signed without listing it publicly. No Python server is required.
+WebFormFiller runs directly as a Firefox desktop extension. No Python server, local web server or external JavaScript libraries are required.
 
-**Already have a signed `.xpi`?** Skip to [Step 5](#5-install-the-signed-extension). You only need to sign a copy yourself if you are installing from source or changing bundled files.
+### 1. Download the source
 
-### 1. Download and extract the repository
+1. On GitHub, select **Code → Download ZIP**.
+2. Extract the archive and locate the folder containing `manifest.json`.
+3. Keep this folder for future development and updates.
 
-1. On GitHub, click **Code → Download ZIP**.
-2. Extract `WebFormFiller-main.zip` and open the extracted folder containing `manifest.json`.
-3. Keep this folder for future updates.
+### 2. Test in Firefox (temporary installation)
 
-To use the RoboForm example, leave the JSON and CSV files as supplied. To add your own websites, follow [Registering a Website](#registering-a-website) and put your CSV files in `lookups/` before packaging.
+1. Open Firefox and enter `about:debugging` in the address bar.
+2. Select **This Firefox**.
+3. Click **Load Temporary Add-on…**.
+4. Select `manifest.json` from the extracted project folder.
+5. Open the Extensions menu (puzzle-piece icon) and select **Web Form Filler**.
 
-### 2. Give your copy a unique Firefox ID
+After changing source files, close the application tab, click **Reload** beside the extension on the debugging page and launch it again. Temporary add-ons are removed when Firefox restarts.
 
-Open `manifest.json` in a text editor. Under `browser_specific_settings` → `gecko`, find this line:
+### 3. Test with the supplied example
+
+Copy `config-sample/RoboFormConfig.json` and the `lookups-sample` folder to a local location of your choice. Ensure the JSON lookup source is `"Streets.csv"`, not `"lookups/Streets.csv"`.
+
+1. In Web Form Filler, click **Load Configuration** and select `RoboFormConfig.json`.
+2. If website access is required, click **Connect** and grant Firefox permission.
+3. The extension opens the configured RoboForm page in a new tab if a matching tab is not already open. Check that the connection status is green.
+4. Click **Select Lookup Folder** and select the folder containing `Streets.csv`.
+5. Select **Customer Details** if it is not already selected.
+6. Enter a fictional first and last name. Type `123 Exa` into Street Address and select Example Road from the suggestions.
+7. Verify that the suburb, city and postcode are populated.
+8. Click **Fill Form** and check the populated fields in the RoboForm tab. The example does not submit the website form.
+9. Return to Web Form Filler and test **Clear**.
+
+For troubleshooting, use **F12 → Console** in the application tab. For background script errors, use **Inspect** beside the extension on `about:debugging`.
+
+## Permanent Firefox Installation (Optional)
+
+A permanent installation in standard Firefox requires a Mozilla-signed `.xpi` file. You can have your own copy signed without listing it publicly. Temporary testing does not require signing.
+
+### 1. Set an extension ID
+
+If signing your own independent copy, edit `browser_specific_settings.gecko.id` in `manifest.json` to a unique ID, for example `webformfiller@alex-example.github.io`. Keep the same ID for future updates. The original project ID can be retained when testing temporarily.
+
+The manifest declares no data collection. Review [Mozilla's data declaration requirements](https://extensionworkshop.com/documentation/develop/firefox-builtin-data-consent/) if you change how the extension collects or transmits data.
+
+### 2. Package the extension
+
+Create a ZIP containing these files and folders at its root:
 
 ```text
-"id": "webformfiller@nigelgalbraith.github.io",
+manifest.json
+index.html
+LICENSE
+css/
+js/
+extension/
+images/
 ```
 
-Replace only `nigelgalbraith` with your own GitHub username. For example, if your username is `alex-example`, the line becomes:
+Do not ZIP the enclosing project folder. `manifest.json` must be at the archive root. Do not include local JSON configurations, CSV lookup data, sample folders or development utilities. Configuration and lookup data are selected at runtime and do not need to be packaged.
 
-```text
-"id": "webformfiller@alex-example.github.io",
-```
+### 3. Obtain a signed XPI
 
-Save the file. Keep the comma and the rest of the manifest intact. Mozilla checks that the ID is unique. Keep the same ID for future versions of your copy.
+1. Sign in to the [Mozilla Add-on Developer Hub](https://addons.mozilla.org/developers/).
+2. Start a new add-on submission and choose **On your own** (unlisted distribution).
+3. Upload the extension ZIP and complete the validation and submission requirements.
+4. Once signing is complete, download the signed `.xpi` file.
 
-The supplied manifest declares no data collection. If you change how the extension collects or transmits data, review [Mozilla’s data declaration requirements](https://extensionworkshop.com/documentation/develop/firefox-builtin-data-consent/) before signing.
+Mozilla may require additional review or changes before signing.
 
-### 3. Create the upload ZIP
+### 4. Install the signed extension
 
-**Do not upload the ZIP downloaded from GitHub.** It puts `manifest.json` inside an extra folder, which causes Mozilla’s “manifest.json was not found” error.
-
-1. Inside the extracted folder, select these three files and six folders together.
-
-   ```text
-   manifest.json
-   index.html
-   LICENSE
-   config/
-   lookups/
-   css/
-   js/
-   extension/
-   images/
-   ```
-
-2. Right-click the selection and compress it into a new ZIP file, for example `webformfiller-firefox.zip`.
-3. Open the new ZIP. You should see `manifest.json` immediately, alongside `index.html`. If you see only a folder called `WebFormFiller-main`, repeat this step using the files inside that folder.
-
-**Check your data before uploading.** Mozilla receives the whole package, including the JSON and CSV files. Anyone with a copy of the extension can read them. Remove passwords, API keys and confidential data.
-
-### 4. Have Mozilla sign your copy
-
-1. Open the [Mozilla Add-on Developer Hub](https://addons.mozilla.org/developers/) and sign in or create a Mozilla account.
-2. Choose **Submit Your First Add-on** or **Submit a New Add-on**.
-3. Under **How to Distribute this Version**, select **On your own** and click **Continue**. This keeps your copy unlisted.
-4. Click **Select a file** and upload the new ZIP from step 3.
-5. Complete the validation and submission prompts. If Mozilla reports an error, correct it in the extracted files, recreate the ZIP and upload it again.
-6. Once Mozilla signs the extension, download the signed `.xpi` file from the Developer Hub.
-
-### 5. Install the signed extension
-
-1. In Firefox, enter `about:addons` in the address bar and press Enter.
+1. Open `about:addons` in Firefox.
 2. Select **Extensions**, click the gear icon and choose **Install Add-on From File…**.
-3. Select the signed `.xpi` file and click **Add** to confirm.
-4. Restart Firefox. Open `about:addons` to verify that **Web Form Filler** is still installed.
+3. Select the signed `.xpi` and confirm installation.
+4. Launch Web Form Filler from the Extensions menu.
 
-### 6. Check that it works
+### Updating the extension
 
-1. Open the [RoboForm test page](https://www.roboform.com/filling-test-all-fields) in Firefox.
-2. With that tab active, click the **Extensions** puzzle-piece icon and choose **Web Form Filler**.
-3. Leave the original tab open. The new tab should show **Connected to RoboForm**.
-4. Enter a fictional first and last name. Type `123 Exa` in **Street Address** and choose **Example Road**.
-5. Click **Fill Form**. Firefox should return to the RoboForm tab with the fields filled for review. The sample workflow does not submit the form.
+For source-code changes, increase the manifest version, retain the same extension ID, rebuild the ZIP and submit a new version through the Developer Hub. Install the newly signed XPI.
 
-### Updating your signed copy
-
-Edit the saved source files, keep your extension ID and increase the `version` in `manifest.json`, for example from `1.0.0` to `1.0.1`. Create a fresh ZIP as in step 3. In the Developer Hub, open your existing add-on and upload a new version. Install the newly signed `.xpi` as in step 5. This also applies to changes to bundled JSON and CSV files.
-
-### Optional temporary testing
-
-To try the extracted project before signing, open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on** and choose `manifest.json`. You can test the supplied example without changing the ID. Click **Reload** on the debugging page after editing your files. Firefox removes this temporary installation on restart.
-
-## Optional standalone interface testing
-
-For interface testing only, run the following command from the extracted project folder.
-
-### Linux
-
-```bash
-python3 StartWebFormFiller.py
-```
-
-### Windows
-
-```bat
-python StartWebFormFiller.py
-```
-
-Open [http://127.0.0.1:8000](http://127.0.0.1:8000) and select **RoboForm**. Press **Ctrl+C** in the terminal to stop the server.
-
-Standalone mode supports testing the interface, configuration,
-theme switching and CSV autocomplete.
-
-The "Not connected" status is expected in standalone mode.
-Website population requires the browser extension.
+Changes to external JSON or CSV files do not require rebuilding, signing or reinstalling the extension. Select the updated files when using the application.
 
 ## Project Structure
 
@@ -139,11 +112,11 @@ Website population requires the browser extension.
 WebFormFiller/
 ├── index.html
 ├── manifest.json
-├── StartWebFormFiller.py
-├── config/
-│   ├── ApplicationConfig.json
+├── README.md
+├── LICENSE
+├── config-sample/
 │   └── RoboFormConfig.json
-├── lookups/
+├── lookups-sample/
 │   └── Streets.csv
 ├── css/
 │   └── style.css
@@ -163,50 +136,32 @@ WebFormFiller/
     └── Image-Optimizer.py
 ```
 
+The sample folders are examples only, not runtime dependencies. The obsolete `config-sample/ApplicationConfig.json`, if present in an older checkout, is no longer used.
+
 ## Configuration
 
-All website-specific settings are defined in JSON configuration files.
+### Application Defaults
 
-### Application Configuration
-
-`config/ApplicationConfig.json`
-
-This file controls the following settings.
-
-- Application title.
-- Appearance settings.
-- Form and label widths.
-- Default lookup settings.
-- Default workflow settings.
-- Registered websites.
+Application defaults are defined in `APPLICATION_CONFIG` in `js/core/configmanager.js`. These include the application title, appearance, lookup defaults and workflow defaults. No separate application JSON or website registry is required.
 
 ### Website Configuration
 
-Each website has its own configuration file with these settings.
+Each JSON file describes one website and one or more forms. It defines the website URL, form sections, input fields, default values, lookup settings, destination field mappings and workflow buttons.
 
-- Website URL.
-- Available forms.
-- Form sections.
-- Input fields.
-- Default values.
-- Lookup settings.
-- Destination field mappings.
-- Workflow buttons and execution steps.
+Copy the sample JSON to a local folder and customise it for your target website. Load the desired JSON using **Load Configuration**. The URL in the file determines the website connection; no separate website selection is required.
 
-### Registering a Website
+Example local data layout (outside the extension):
 
-Add a website entry to the `websites` array in `ApplicationConfig.json`.
-
-```json
-{
-    "id": "Example",
-    "name": "Example Website",
-    "config": "config/ExampleConfig.json",
-    "enabled": true
-}
+```text
+WebAutomationData/
+├── RoboFormConfig.json
+├── ExampleConfig.json
+└── lookup/
+    ├── Streets.csv
+    └── Customers.csv
 ```
 
-For a development installation, copy `config/RoboFormConfig.json` to `config/ExampleConfig.json`, change the URL, fields and selectors, then reload the extension. For an installed Firefox package, rebuild and sign an update after editing bundled files.
+Select the lookup folder when running the application. The current implementation requires selecting it again after loading another configuration or starting a new application session.
 
 ## Supported Field Types
 
@@ -287,7 +242,7 @@ Each destination selector should identify exactly one HTML element.
 
 ## CSV Lookups
 
-CSV datasets are stored in the `lookups` directory.
+CSV datasets are stored in a local folder selected using **Select Lookup Folder**. The `source` property is a filename or relative path within that folder, not an absolute filesystem path.
 
 Lookup functionality can be used with any compatible CSV dataset.
 
@@ -307,7 +262,7 @@ Sample Road,Papanui,Christchurch,8053
     "id": "address",
     "label": "Street Address",
     "type": "lookup",
-    "source": "lookups/Streets.csv",
+    "source": "Streets.csv",
     "search_fields": [
         "Street",
         "Suburb"
@@ -383,6 +338,8 @@ WebFormFiller uses the following browser extension permissions.
 |------------|---------|
 | activeTab | Temporary access to the selected browser tab |
 | scripting | Execute the configured website interactions |
+| tabs | Locate, open and manage the configured website tab |
+| Optional HTTP/HTTPS host access | Request permission for the configured website when needed |
 
 - Form values are held in memory during use.
 - The application does not maintain a history of entered information.
@@ -414,7 +371,7 @@ WebFormFiller uses the following technologies.
 - JSON configuration files
 - CSV lookup datasets
 
-The optional standalone server uses Python 3. Regenerating image assets also requires Pillow. The extension itself runs without Python.
+Python 3 and Pillow are only needed if using the optional image optimisation utility. The extension itself runs without Python or a local server.
 
 ## Author
 
