@@ -207,16 +207,24 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
   host.appendChild(grid);
 
   // CONTROLS
-  /** Updates control availability */
+  /** Updates control availability and lookup folder visibility */
   function updateControls() {
     const running = state.get("workflowRunning") === true;
     const busy = running || loading || connecting;
     const configured = hasWebsiteConfig();
     const connected = Number.isInteger(state.get("tabId"));
+    const requiresLookup = configured && getForms().some(
+      (form) => form.sections.some(
+        (section) => section.fields.some(
+          (field) => field.type === "lookup"
+        )
+      )
+    );
     configButton.disabled = busy;
     configInput.disabled = busy;
-    lookupButton.disabled = busy || !configured;
-    lookupInput.disabled = busy || !configured;
+    lookupControl.row.hidden = !requiresLookup;
+    lookupButton.disabled = busy || !requiresLookup;
+    lookupInput.disabled = busy || !requiresLookup;
     formSelect.disabled = busy || !configured || !connected;
     connectButton.disabled = busy || !configured;
     connectButton.hidden = !configured || connected || busy;
