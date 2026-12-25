@@ -26,37 +26,84 @@ Designed to simplify repetitive data entry by allowing information to be entered
 
 WebFormFiller runs directly as a Firefox desktop extension. No Python server, local web server or external JavaScript libraries are required.
 
-### 1. Download the source
+### 1. Download the repository
 
 1. On GitHub, select **Code → Download ZIP**.
-2. Extract the archive and locate the folder containing `manifest.json`.
-3. Keep this folder for future development and updates.
+2. Extract the archive.
+3. Locate the packaged extension in the `dist/` folder.
 
-### 2. Test in Firefox (temporary installation)
+### 2. Load the Firefox add-on
 
 1. Open Firefox and enter `about:debugging` in the address bar.
 2. Select **This Firefox**.
 3. Click **Load Temporary Add-on…**.
-4. Select `manifest.json` from the extracted project folder.
-5. Open the Extensions menu (puzzle-piece icon) and select **Web Form Filler**.
+4. Select `dist/WebFormFiller-1.0.0.zip`.
+5. Open the Extensions menu and select **Web Form Filler**.
 
-After changing source files, close the application tab, click **Reload** beside the extension on the debugging page and launch it again. Temporary add-ons are removed when Firefox restarts.
+The package filename may vary depending on the current version.
+
+Temporary add-ons are removed when Firefox restarts.
 
 ### 3. Test with the supplied example
 
-Copy `config-sample/RoboFormConfig.json` and the `lookups-sample` folder to a local location of your choice. Ensure the JSON lookup source is `"Streets.csv"`, not `"lookups/Streets.csv"`.
-
-1. In Web Form Filler, click **Load Configuration** and select `RoboFormConfig.json`.
-2. If website access is required, click **Connect** and grant Firefox permission.
-3. The extension opens the configured RoboForm page in a new tab if a matching tab is not already open. Check that the connection status is green.
-4. Click **Select Lookup Folder** and select the folder containing `Streets.csv`.
+1. Click **Load Configuration**.
+2. Select `config-sample/RoboFormConfig.json`.
+3. If website access is required, click **Connect** and grant Firefox permission.
+4. Click **Select Lookup Folder** and select the `lookups-sample` folder.
 5. Select **Customer Details** if it is not already selected.
-6. Enter a fictional first and last name. Type `123 Exa` into Street Address and select Example Road from the suggestions.
-7. Verify that the suburb, city and postcode are populated.
-8. Click **Fill Form** and check the populated fields in the RoboForm tab. The example does not submit the website form.
-9. Return to Web Form Filler and test **Clear**.
+6. Enter some example customer details.
+7. Type `123 Exa` into Street Address and select a suggested address.
+8. Verify that the suburb, city and postcode are populated.
+9. Click **Fill Form** and check the populated fields in the RoboForm tab.
+10. Return to Web Form Filler and test **Clear**.
 
-For troubleshooting, use **F12 → Console** in the application tab. For background script errors, use **Inspect** beside the extension on `about:debugging`.
+The example does not submit the website form.
+
+### Testing from source
+
+For development and testing, the extension can also be loaded directly from the source files without building a distribution package.
+
+1. Open `about:debugging` in Firefox.
+2. Select **This Firefox**.
+3. Click **Load Temporary Add-on…**.
+4. Select `manifest.json` from the project root.
+
+After modifying source files, close the application tab, click **Reload** beside the extension and launch it again.
+
+For troubleshooting, use **F12 → Console** in the application tab or **Inspect** beside the extension on the debugging page.
+
+### Building the add-on
+
+The repository includes a Python utility that generates a clean extension package.
+
+From the project root, run:
+
+Linux:
+
+```bash
+python3 PythonFiles/Build-Addon.py
+```
+
+Windows:
+
+```powershell
+python PythonFiles/Build-Addon.py
+```
+
+The build utility:
+
+- Reads the version from `manifest.json`.
+- Collects the required extension files and directories.
+- Includes the README and licence.
+- Compresses the collected files into a ZIP archive.
+- Saves the generated package in the `dist/` folder.
+- Displays the build progress and final package information.
+
+Sample configurations, sample lookups, Python utilities and original images are excluded from the generated package.
+
+Python is only required when rebuilding the distribution package. No additional Python libraries are required.
+
+The generated ZIP is unsigned and can be loaded as a temporary add-on or submitted to Mozilla for signing.
 
 ## Permanent Firefox Installation (Optional)
 
@@ -70,19 +117,13 @@ The manifest declares no data collection. Review [Mozilla's data declaration req
 
 ### 2. Package the extension
 
-Create a ZIP containing these files and folders at its root:
+Use the generated ZIP package located in the `dist/` folder.
 
-```text
-manifest.json
-index.html
-LICENSE
-css/
-js/
-extension/
-images/
-```
+If you have modified the extension source, version number or extension ID, rebuild the package using `PythonFiles/Build-Addon.py` before submitting it to Mozilla.
 
-Do not ZIP the enclosing project folder. `manifest.json` must be at the archive root. Do not include local JSON configurations, CSV lookup data, sample folders or development utilities. Configuration and lookup data are selected at runtime and do not need to be packaged.
+The build utility automatically includes the required extension files and places `manifest.json` at the archive root.
+
+No manual packaging is required.
 
 ### 3. Obtain a signed XPI
 
@@ -132,11 +173,18 @@ WebFormFiller/
 ├── images/
 │   ├── favicon/
 │   └── icons/
-└── PythonFiles/
-    └── Image-Optimizer.py
+├── PythonFiles/
+│   ├── Image-Optimizer.py
+│   └── Build-Addon.py
+└── dist/
+    └── WebFormFiller-1.0.0.zip
 ```
 
-The sample folders are examples only, not runtime dependencies. The obsolete `config-sample/ApplicationConfig.json`, if present in an older checkout, is no longer used.
+The `dist/` folder contains the generated Firefox extension package.
+
+The sample folders provide working examples of website configurations and CSV lookup data. They are not runtime dependencies.
+
+The Python utilities are used for development and packaging only.
 
 ## Configuration
 
@@ -340,7 +388,6 @@ WebFormFiller uses the following browser extension permissions.
 | scripting | Execute the configured website interactions |
 | tabs | Locate, open and manage the configured website tab |
 | Optional HTTP/HTTPS host access | Request permission for the configured website when needed |
-
 - Form values are held in memory during use.
 - The application does not maintain a history of entered information.
 - Theme preferences are stored locally.
@@ -371,7 +418,9 @@ WebFormFiller uses the following technologies.
 - JSON configuration files
 - CSV lookup datasets
 
-Python 3 and Pillow are only needed if using the optional image optimisation utility. The extension itself runs without Python or a local server.
+Python 3 is required only when using the optional build and image optimisation utilities. Pillow is required for image optimisation only.
+
+The extension itself runs without Python, external JavaScript libraries or a local server.
 
 ## Author
 
