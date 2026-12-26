@@ -1,6 +1,9 @@
 // IMPORTS
 import { isValidString } from "./helpers.js";
-import { getWorkflowSettings } from "./configmanager.js";
+import {
+  getWebsiteConfig,
+  getWorkflowSettings
+} from "./configmanager.js";
 import { mapForm, resolveValue } from "./fieldmapper.js";
 
 // CONSTANTS
@@ -11,7 +14,8 @@ const BROWSER_ACTIONS = new Set([
   "select",
   "read",
   "navigate",
-  "focus_tab"
+  "focus_tab",
+  "open_tab"
 ]);
 
 const SELECTOR_ACTIONS = new Set([
@@ -84,23 +88,54 @@ function publishStatus(events, message, type = "info") {
 
 
 // BROWSER COMMUNICATION
-/** Sends an action to the browser extension and checks its response */
-async function executeBrowserAction(action, payload) {
+/** Sends a message to the browser extension and validates its response */
+async function sendBackgroundMessage(message, action) {
   const extension = globalThis.browser || globalThis.chrome;
   if (!extension?.runtime?.sendMessage) {
     throw new Error("Browser extension is unavailable.");
   }
-  const response = await extension.runtime.sendMessage({
-    type: "workflow:execute",
-    action,
-    ...payload
-  });
+  const response = await extension.runtime.sendMessage(message);
   if (!response) {
     throw new Error(`No response received for action: ${action}`);
   }
   if (!response.success) {
     throw new Error(response.error || `Action failed: ${action}`);
   }
+  return response;
+}
+
+
+/** Sends an action to the browser extension */
+async function executeBrowserAction(action, payload) {
+  return sendBackgroundMessage({
+    type: "workflow:execute",
+    action,
+    ...payload
+  }, action);
+}
+
+
+// TAB MANAGEMENT
+/** Opens and connects a new tab using the active website configuration */
+async function openTargetTab(context) {
+  const websiteConfig = getWebsiteConfig();
+  if (!websiteConfig || !isValidString(websiteConfig.url)) {
+    throw new Error("No valid website configuration loaded.");
+  }
+  context.tabId = null;
+  context.state.set("targetTab", null);
+  context.state.set("tabId", null);
+  const response = await sendBackgroundMessage({
+    type: "target:connect",
+    websiteConfig
+  }, "open_tab");
+  const targetTab = response.targetTab;
+  if (!targetTab || !Number.isInteger(targetTab.id)) {
+    throw new Error("Failed to connect to the new website tab.");
+  }
+  context.tabId = targetTab.id;
+  context.state.set("targetTab", targetTab);
+  context.state.set("tabId", targetTab.id);
   return response;
 }
 
@@ -153,6 +188,9 @@ async function executeStep(step, context) {
         success: true,
         cancelled: !window.confirm(message)
       };
+    }
+    case "open_tab": {
+      return openTargetTab(context);
     }
     case "populate": {
       if (!Number.isInteger(tabId)) {
@@ -210,6 +248,7 @@ export function createWorkflowManager({ events, state }) {
       const context = {
         formId,
         tabId,
+        state,
         settings,
         variables: Object.create(null),
         getValues: formApi.getValues,
@@ -237,7 +276,9 @@ export function createWorkflowManager({ events, state }) {
           }
         } catch (error) {
           const message = `${progress} — ${error.message}`;
-          if (settings.stop_on_error !== false || step.action === "validate") {
+          if (settings.stop_on_error !== false ||
+              step.action === "validate" ||
+              step.action === "open_tab") {
             throw new Error(message);
           }
           errors.push(message);

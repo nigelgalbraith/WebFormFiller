@@ -340,8 +340,62 @@ Workflow buttons execute configured actions in order.
 | wait_until_gone | Wait for an element to disappear | selector, timeout |
 | navigate | Navigate within the website | url |
 | focus_tab | Activate the target tab | — |
+| open_tab | Open and connect a new target browser tab | — |
 
 Timeouts are specified in milliseconds.
+
+### Opening a New Browser Tab
+
+Use `open_tab` to open the URL defined by the website
+configuration and connect the new browser tab to Web Form Filler.
+The action works when the previous target browser tab has been
+closed, provided website access permission has already been granted.
+
+```json
+{
+    "label": "Open New Tab",
+    "style": "secondary",
+    "steps": [
+        { "action": "open_tab" }
+    ]
+}
+```
+
+Add this button to the form's `buttons` array.
+
+The new browser tab becomes the target for all subsequent workflow
+actions in the current Web Form Filler instance. Previously opened
+browser tabs remain open and are no longer the connected target.
+Existing form values and lookup data are preserved.
+
+The new tab opens in the background. Use `focus_tab` after
+`open_tab` if the new tab should become active immediately.
+
+A workflow can establish its own website connection by placing
+`open_tab` before any action that requires a connected browser tab.
+Local actions such as `validate` and `confirm` may run first.
+
+To open a fresh target tab and reset the local form, use:
+
+```json
+{
+    "label": "New Customer",
+    "style": "secondary",
+    "steps": [
+        { "action": "open_tab" },
+        { "action": "clear" }
+    ]
+}
+```
+
+If `open_tab` fails, the workflow stops even when `stop_on_error`
+is false. This prevents later actions from targeting the previous
+browser tab or clearing the local form after a failed connection.
+If website access permission is missing, use the Connect control
+to grant access before running the workflow.
+
+`open_tab` uses the extension's existing connection and page-loading
+logic; it does not accept a separate URL or action timeout.
 
 ### Standard Website Dropdowns
 
@@ -515,7 +569,7 @@ or form level.
 | Property | Default | Purpose |
 |----------|---------|---------|
 | default_timeout | 10000 | Default action timeout |
-| stop_on_error | true | Stop when an action fails |
+| stop_on_error | true | Stop when an action fails; validation and opening a new tab always stop on error |
 | overwrite_existing | true | Replace existing website values |
 
 ## 8. Inspecting a Configuration

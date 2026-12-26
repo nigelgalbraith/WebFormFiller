@@ -1,7 +1,7 @@
 // IMPORTS
 import { el, renderHostTitle } from "../core/helpers.js";
 
-// STATE
+// CONSTANTS
 const PANE_CLASS = "pane pane-host--workflow";
 const ACTIONS_CLASS = "workflow-actions";
 const BUTTON_CLASS = "workflow-button";
@@ -12,9 +12,14 @@ const LOCAL_ACTIONS = new Set([
 ]);
 
 // BUILD
-/** Determines whether a workflow requires a connected website */
+/** Determines whether a workflow requires an existing website connection */
 function requiresConnection(button) {
-  return button.steps.some((step) => !LOCAL_ACTIONS.has(step.action));
+  for (const step of button.steps) {
+    if (LOCAL_ACTIONS.has(step.action)) continue;
+    if (step.action === "open_tab") return false;
+    return true;
+  }
+  return false;
 }
 
 
