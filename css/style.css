@@ -50,9 +50,10 @@ html[data-theme="light"] {
    ========================= */
 :root {
   --font-family: system-ui, sans-serif;
-  --font-size: 16px;
-  --form-width: 800px;
-  --label-width: 200px;
+  --font-size: 100%;
+  --form-width: 60%;
+  --label-width: clamp(8rem, 22%, 16rem);
+  --config-control-width: clamp(13rem, 30%, 16rem);
   --field-gap: 0.85rem;
 }
 
@@ -127,7 +128,7 @@ button {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 0.75rem;
-  padding: 0.875rem;
+  padding: clamp(1rem, 2vw, 2rem);
   width: 95%;
   margin: 0 auto;
   box-shadow: var(--shadow-card);
@@ -175,6 +176,10 @@ button {
   transition: transform 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
 }
 
+.navigation-pane .navigation-button {
+  width: clamp(9rem, 18vw, 12rem);
+}
+
 .navigation-button:not(:disabled):hover,
 .navigation-button:not(:disabled):focus-visible {
   color: var(--accent);
@@ -214,7 +219,7 @@ button {
    Configuration Dialogs
    ========================= */
 .configuration-dialog {
-  width: min(1000px, calc(100vw - 2rem));
+  width: 90vw;
   max-height: 90vh;
   margin: auto;
   padding: 1rem;
@@ -298,6 +303,7 @@ button {
 
 .overview-table {
   width: 100%;
+  table-layout: fixed;
   margin-bottom: 1rem;
   border-collapse: collapse;
   font-size: 0.9rem;
@@ -336,12 +342,19 @@ button {
   font-family: monospace;
 }
 
-.pane-host--lookup-overview .overview-table th {
+.pane-host--lookup-overview .overview-table th,
+.pane-host--field-mapping .overview-table th:first-child:nth-last-child(2) {
   width: 35%;
 }
 
+.pane-host--field-mapping .overview-table th:first-child:nth-last-child(3),
 .pane-host--button-action .overview-table th:first-child {
-  width: 4rem;
+  width: 15%;
+}
+
+.pane-host--field-mapping .overview-table th:nth-child(2):nth-last-child(2),
+.pane-host--button-action .overview-table th:nth-child(2) {
+  width: 20%;
 }
 
 /* =========================
@@ -551,19 +564,31 @@ input[type="radio"] {
    Pane: Website Selection
    ========================= */
 
-.pane-host--website-selection .file-selection {
+.pane-host--website-selection .file-selection,
+.pane-host--website-selection .form-row > div:has(> #connection-status + .form-button:not([hidden])) {
   display: grid;
-  grid-template-columns: 12rem minmax(0, 1fr);
+  grid-template-columns: var(--config-control-width) minmax(0, 1fr);
   align-items: center;
   gap: 0.75rem;
   min-width: 0;
+}
+
+.pane-host--website-selection #connection-status + .form-button {
+  order: -1;
+}
+
+.pane-host--website-selection #form-select {
+  width: 100%;
+  min-height: 3rem;
+  text-align: center;
+  text-align-last: center;
 }
 
 .pane-host--website-selection .form-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 12rem;
+  width: 100%;
   min-height: 3rem;
   padding: 0.7rem 0.8rem;
   background: var(--surface-raised);
@@ -643,7 +668,8 @@ input[type="radio"] {
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  min-width: 8rem;
+  width: clamp(9rem, 18vw, 12rem);
+  min-height: 2.75rem;
   padding: 0.7rem 1.2rem;
   background: var(--surface-button);
   color: var(--text-strong);
@@ -692,6 +718,7 @@ input[type="radio"] {
   color: var(--text-muted);
   font-size: 0.9rem;
   line-height: 1.5;
+  text-align: center;
   overflow-wrap: anywhere;
   white-space: pre-line;
 }
@@ -737,8 +764,8 @@ input[type="radio"] {
 }
 
 .footer-icons img {
-  width: 36px;
-  height: 36px;
+  width: 2.25rem;
+  height: 2.25rem;
   transition: transform 0.2s ease;
 }
 
@@ -760,9 +787,24 @@ input[type="radio"] {
    Responsive
    ========================= */
 @media (max-width: 600px) {
+  :root {
+    --font-size: 81.25%;
+  }
+
   .app {
     max-width: 100%;
     padding: 0.5rem;
+  }
+
+  .navigation-pane {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  .navigation-pane .navigation-button {
+    width: 100%;
+    padding: 0.5rem 0.75rem;
   }
 
   .split {
@@ -779,72 +821,35 @@ input[type="radio"] {
     gap: 0.75rem;
   }
 
-  .form-label {
-    font-size: 0.9rem;
-  }
-
   .form-input,
   .form-select,
   .form-textarea {
     padding: 0.6rem;
   }
 
-  .workflow-button {
-    flex: 1;
-    min-width: 6rem;
-  }
-
-  .footer {
-    padding: 1rem;
-    margin: 1rem auto;
-  }
-}
-
-/* =========================
-   Responsive
-   ========================= */
-@media (max-width: 600px) {
-  .app {
-    max-width: 100%;
-    padding: 0.5rem;
-  }
-
-  .split {
-    gap: 0.5rem;
-  }
-
-  .pane {
-    width: 95%;
-    padding: 0.75rem;
-  }
-
-  .form-row {
-    grid-template-columns: 32% minmax(0, 1fr);
-    gap: 0.75rem;
-  }
-
-  .form-label {
-    font-size: 0.9rem;
-  }
-
-  .form-input,
-  .form-select,
-  .form-textarea {
-    padding: 0.6rem;
-  }
-
-  .pane-host--website-selection .file-selection {
+  .pane-host--website-selection .file-selection,
+  .pane-host--website-selection .form-row > div:has(> #connection-status + .form-button:not([hidden])) {
     grid-template-columns: minmax(0, 1fr);
     gap: 0.5rem;
   }
 
-  .pane-host--website-selection .form-button {
+  .pane-host--website-selection .form-button,
+  .pane-host--website-selection #form-select {
     width: 100%;
+    min-height: 2.75rem;
+    padding: 0.4rem;
+  }
+
+  .workflow-actions {
+    align-items: stretch;
+    gap: 0.5rem;
   }
 
   .workflow-button {
-    flex: 1;
-    min-width: 6rem;
+    flex: 0 1 auto;
+    width: 6rem;
+    min-width: 0;
+    padding: 0.5rem 0.25rem;
   }
 
   .footer {

@@ -1,20 +1,20 @@
 // IMPORTS
-import { createPageRuntime } from "../core/pageruntime.js";
+import { createPageRuntime } from "../core/pageRuntime.js";
 import {
   loadConfiguration,
   hasWebsiteConfig,
   getWebsiteConfig,
   getFormConfig
-} from "../core/configmanager.js";
-import { createWorkflowManager } from "../core/workflowmanager.js";
-import { clearLookupCache } from "../core/lookupmanager.js";
-import { buildWebsiteSelectionPane } from "../panes/websiteselectionpane.js";
-import { buildFormSectionPane } from "../panes/formsectionpane.js";
-import { buildWorkflowPane } from "../panes/workflowpane.js";
-import { buildStatusPane } from "../panes/statuspane.js";
-import { buildConfigOverviewPage } from "./configoverviewpage.js";
-import { buildConfigViewerPage } from "./configviewerpage.js";
-import { openConfigHelpPage } from "./confighelppage.js";
+} from "../core/configManager.js";
+import { createWorkflowManager } from "../core/workflowManager.js";
+import { clearLookupCache } from "../core/lookupManager.js";
+import { buildWebsiteSelectionPane } from "../panes/websiteSelectionPane.js";
+import { buildFormSectionPane } from "../panes/formSectionPane.js";
+import { buildWorkflowPane } from "../panes/workflowPane.js";
+import { buildStatusPane } from "../panes/statusPane.js";
+import { buildConfigOverviewPage } from "./configOverviewPage.js";
+import { buildConfigViewerPage } from "./configViewerPage.js";
+import { openConfigHelpPage } from "./configHelpPage.js";
 
 // CONSTANTS
 const EXTENSION = globalThis.browser || globalThis.chrome;
@@ -26,30 +26,10 @@ const INITIAL_STATE = [
   ["workflowRunning", false]
 ];
 
-// APPEARANCE
-/** Applies configured appearance settings to the stylesheet variables */
-function applyAppearance(settings) {
-  const root = document.documentElement;
-  if (settings.font_family) {
-    root.style.setProperty("--font-family", settings.font_family);
-  }
-  if (settings.font_size) {
-    root.style.setProperty("--font-size", `${settings.font_size}px`);
-  }
-  if (settings.form_width) {
-    root.style.setProperty("--form-width", `${settings.form_width}px`);
-  }
-  if (settings.label_width) {
-    root.style.setProperty("--label-width", `${settings.label_width}px`);
-  }
-}
-
-
 // BUILD
 /** Initialises the form page and coordinates its application panes */
 export async function initFormPage() {
   const config = await loadConfiguration();
-  applyAppearance(config.appearance);
   const runtime = createPageRuntime({
     pageTitle: config.application.title,
     initialState: INITIAL_STATE

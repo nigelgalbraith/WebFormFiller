@@ -1,6 +1,6 @@
 // IMPORTS
 import { el } from "../core/helpers.js";
-import { hasWebsiteConfig } from "../core/configmanager.js";
+import { hasWebsiteConfig } from "../core/configManager.js";
 
 // CONSTANTS
 const PANE_CLASS = "navigation-pane";

@@ -227,23 +227,23 @@ WebFormFiller/
 │   └── style.css
 ├── js/
 │   ├── app.js
-│   ├── themetoggle.js
+│   ├── themeToggle.js
 │   ├── core/
 │   ├── pages/
-│   │   ├── formpage.js
-│   │   ├── configviewerpage.js
-│   │   ├── configoverviewpage.js
-│   │   └── confighelppage.js
+│   │   ├── formPage.js
+│   │   ├── configViewerPage.js
+│   │   ├── configOverviewPage.js
+│   │   └── configHelpPage.js
 │   └── panes/
-│       ├── navigationpane.js
-│       ├── websiteselectionpane.js
-│       ├── formsectionpane.js
-│       ├── workflowpane.js
-│       ├── fieldmappingpane.js
-│       ├── lookupoverviewpane.js
-│       ├── buttonactionpane.js
-│       ├── statuspane.js
-│       └── footerpane.js
+│       ├── navigationPane.js
+│       ├── websiteSelectionPane.js
+│       ├── formSectionPane.js
+│       ├── workflowPane.js
+│       ├── fieldMappingPane.js
+│       ├── lookupOverviewPane.js
+│       ├── buttonActionPane.js
+│       ├── statusPane.js
+│       └── footerPane.js
 ├── extension/
 │   ├── background.js
 │   └── content.js

@@ -3,7 +3,7 @@ import { el } from "../core/helpers.js";
 import {
   hasWebsiteConfig,
   getWebsiteConfig
-} from "../core/configmanager.js";
+} from "../core/configManager.js";
 
 // CONSTANTS
 const DIALOG_CLASS = "configuration-dialog";

@@ -1,6 +1,6 @@
 // IMPORTS
 import { isValidString, isEmptyValue } from "./helpers.js";
-import { getFormConfig, getWorkflowSettings } from "./configmanager.js";
+import { getFormConfig, getWorkflowSettings } from "./configManager.js";
 
 // CONSTANTS
 const PLACEHOLDER_PATTERN = /\{([^{}]+)\}/g;

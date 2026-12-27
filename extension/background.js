@@ -3,7 +3,6 @@
 const EXTENSION = globalThis.browser || globalThis.chrome;
 const APPLICATION_PATH = "index.html";
 const CONTENT_SCRIPT_PATH = "extension/content.js";
-const DEFAULT_TIMEOUT = 10000;
 const PAGE_LOAD_TIMEOUT = 30000;
 const SESSION_KEY_PREFIX = "application_session_";
 const CONTENT_ACTIONS = new Set([
@@ -50,18 +49,20 @@ function validateWebsiteConfiguration(config) {
 }
 
 
-/** Checks whether a browser tab matches the configured website */
-function matchesWebsite(tabUrl, configuredUrl) {
-  if (!isSupportedUrl(tabUrl) || !isSupportedUrl(configuredUrl)) {
+/** Checks a tab against the configured origin and authorised page */
+function matchesWebsite(tabUrl, configuredUrl, targetUrl = configuredUrl) {
+  if (!isSupportedUrl(tabUrl) || !isSupportedUrl(configuredUrl) || !isSupportedUrl(targetUrl)) {
     return false;
   }
   const target = new URL(tabUrl);
   const configured = new URL(configuredUrl);
+  const expected = new URL(targetUrl);
   const targetPath = target.pathname.replace(/\/+$/, "");
-  const configuredPath = configured.pathname.replace(/\/+$/, "");
+  const expectedPath = expected.pathname.replace(/\/+$/, "");
   return target.origin === configured.origin &&
-    targetPath === configuredPath &&
-    (!configured.hash || target.hash === configured.hash);
+    expected.origin === configured.origin &&
+    targetPath === expectedPath &&
+    (!expected.hash || target.hash === expected.hash);
 }
 
 
@@ -107,11 +108,14 @@ async function restoreApplicationSessions() {
     const applicationTabId = Number(
       key.slice(SESSION_KEY_PREFIX.length)
     );
+    const targetUrl = session?.targetUrl ?? session?.websiteConfig?.url;
     if (
       !Number.isInteger(applicationTabId) ||
       !Number.isInteger(session?.targetTabId) ||
       !Number.isInteger(session?.connectionId) ||
-      !isSupportedUrl(session?.websiteConfig?.url)
+      !isSupportedUrl(session?.websiteConfig?.url) ||
+      !isSupportedUrl(targetUrl) ||
+      new URL(targetUrl).origin !== new URL(session.websiteConfig.url).origin
     ) {
       await EXTENSION.storage.session.remove(key);
       continue;
@@ -119,7 +123,9 @@ async function restoreApplicationSessions() {
     APPLICATION_SESSIONS.set(applicationTabId, {
       targetTabId: session.targetTabId,
       websiteConfig: session.websiteConfig,
-      connectionId: session.connectionId
+      targetUrl,
+      connectionId: session.connectionId,
+      navigation: null
     });
   }
 }
@@ -145,6 +151,7 @@ async function saveApplicationSession(applicationTabId, session) {
     [key]: {
       targetTabId: session.targetTabId,
       websiteConfig: session.websiteConfig,
+      targetUrl: session.targetUrl,
       connectionId: session.connectionId
     }
   });
@@ -166,7 +173,9 @@ function getApplicationSession(sender) {
     APPLICATION_SESSIONS.set(applicationTabId, {
       targetTabId: null,
       websiteConfig: null,
-      connectionId: 0
+      targetUrl: null,
+      connectionId: 0,
+      navigation: null
     });
   }
   return APPLICATION_SESSIONS.get(applicationTabId);
@@ -177,6 +186,8 @@ function getApplicationSession(sender) {
 async function clearConnection(applicationTabId, session) {
   session.targetTabId = null;
   session.websiteConfig = null;
+  session.targetUrl = null;
+  session.navigation = null;
   session.connectionId++;
   await removeApplicationSession(applicationTabId);
 }
@@ -238,7 +249,7 @@ async function getTargetTab(tabId) {
 
 
 /** Waits for a browser tab to finish loading */
-async function waitForTabLoad(tabId, timeout = PAGE_LOAD_TIMEOUT) {
+async function waitForTabLoad(tabId, timeout = PAGE_LOAD_TIMEOUT, url = null) {
   return new Promise((resolve, reject) => {
     let completed = false;
     let timer;
@@ -272,7 +283,11 @@ async function waitForTabLoad(tabId, timeout = PAGE_LOAD_TIMEOUT) {
     timer = setTimeout(() => {
       finish(new Error("The target website took too long to load."));
     }, timeout);
-    EXTENSION.tabs.get(tabId)
+    const loading = url
+      ? EXTENSION.tabs.update(tabId, { url })
+        .then(() => EXTENSION.tabs.get(tabId))
+      : EXTENSION.tabs.get(tabId);
+    loading
       .then((tab) => {
         if (tab.status === "complete") {
           finish(null, tab);
@@ -288,6 +303,11 @@ async function waitForTabLoad(tabId, timeout = PAGE_LOAD_TIMEOUT) {
 /** Returns the target tab information required by the application */
 async function getTargetTabInfo(sender) {
   const session = getApplicationSession(sender);
+  if (session.navigation) {
+    try {
+      await session.navigation;
+    } catch {}
+  }
   if (!Number.isInteger(session.targetTabId)) {
     return {
       success: true,
@@ -298,7 +318,7 @@ async function getTargetTabInfo(sender) {
   let tab;
   try {
     tab = await getTargetTab(session.targetTabId);
-    if (!matchesWebsite(tab.url, session.websiteConfig?.url)) {
+    if (!matchesWebsite(tab.url, session.websiteConfig?.url, session.targetUrl)) {
       throw new Error("The target tab no longer matches the configured website.");
     }
     if (!await hasWebsitePermission(tab.url)) {
@@ -373,6 +393,7 @@ async function connectWebsite(message, sender) {
   }
   session.targetTabId = tab.id;
   session.websiteConfig = websiteConfig;
+  session.targetUrl = tab.url;
   try {
     await saveApplicationSession(applicationTabId, session);
   } catch (error) {
@@ -405,12 +426,13 @@ async function focusTargetTab(tab) {
 }
 
 
-/** Navigates within the configured website */
-async function navigateTargetTab(tab, step, websiteConfig) {
+/** Navigates to and authorises a configured workflow destination */
+async function navigateTargetTab(tab, step, session, sender) {
   if (typeof step?.url !== "string" || !step.url.trim()) {
     throw new Error("Navigation URL is missing.");
   }
   const destination = new URL(step.url, tab.url);
+  const websiteConfig = session.websiteConfig;
   const configured = new URL(websiteConfig.url);
   if (!isSupportedUrl(destination.href)) {
     throw new Error("Unsupported navigation URL.");
@@ -418,13 +440,50 @@ async function navigateTargetTab(tab, step, websiteConfig) {
   if (destination.origin !== configured.origin) {
     throw new Error("Navigation outside the configured website is not permitted.");
   }
-  await EXTENSION.tabs.update(tab.id, {
-    url: destination.href
-  });
-  return {
-    success: true,
-    url: destination.href
-  };
+  const applicationTabId = sender.tab.id;
+  const connectionId = ++session.connectionId;
+  try {
+    await waitForTabLoad(tab.id, PAGE_LOAD_TIMEOUT, destination.href);
+    tab = await getTargetTab(tab.id);
+    if (!matchesWebsite(tab.url, websiteConfig.url, destination.href)) {
+      throw new Error("The website redirected away from the workflow destination.");
+    }
+    if (!await hasWebsitePermission(tab.url)) {
+      throw new Error("Website access permission is unavailable.");
+    }
+    if (
+      session.connectionId !== connectionId ||
+      session.targetTabId !== tab.id ||
+      APPLICATION_SESSIONS.get(applicationTabId) !== session
+    ) {
+      throw new Error("The website connection has changed.");
+    }
+    session.targetUrl = tab.url;
+    await saveApplicationSession(applicationTabId, session);
+    if (
+      session.connectionId !== connectionId ||
+      APPLICATION_SESSIONS.get(applicationTabId) !== session
+    ) {
+      throw new Error("The website connection has changed.");
+    }
+    return {
+      success: true,
+      url: tab.url,
+      targetTab: {
+        id: tab.id,
+        url: tab.url,
+        title: tab.title || ""
+      }
+    };
+  } catch (error) {
+    if (
+      session.connectionId === connectionId &&
+      APPLICATION_SESSIONS.get(applicationTabId) === session
+    ) {
+      await clearConnection(applicationTabId, session);
+    }
+    throw error;
+  }
 }
 
 
@@ -461,10 +520,10 @@ async function injectContentScript(tabId) {
 
 /** Sends an action to the content script running in the target tab */
 async function sendContentAction(tab, message, websiteConfig) {
+  if (!Number.isInteger(message.timeout) || message.timeout <= 0) {
+    throw new Error("Invalid workflow timeout.");
+  }
   await injectContentScript(tab.id);
-  const timeout = Number.isInteger(message.timeout) && message.timeout > 0
-    ? message.timeout
-    : DEFAULT_TIMEOUT;
   const response = await EXTENSION.tabs.sendMessage(
     tab.id,
     {
@@ -474,7 +533,7 @@ async function sendContentAction(tab, message, websiteConfig) {
       step: message.step || {},
       expectedUrl: tab.url,
       configuredUrl: websiteConfig.url,
-      timeout
+      timeout: message.timeout
     },
     { frameId: 0 }
   );
@@ -490,6 +549,9 @@ async function sendContentAction(tab, message, websiteConfig) {
 /** Validates and routes a workflow action to the appropriate handler */
 async function executeWorkflowAction(message, sender) {
   const session = getApplicationSession(sender);
+  if (session.navigation) {
+    await session.navigation;
+  }
   const tabId = getTargetTabId(sender);
   const connectionId = session.connectionId;
   if (message.tabId !== tabId) {
@@ -499,12 +561,23 @@ async function executeWorkflowAction(message, sender) {
     throw new Error("No website configuration has been loaded.");
   }
   const websiteConfig = session.websiteConfig;
-  const tab = await getTargetTab(tabId);
-  if (!matchesWebsite(tab.url, websiteConfig.url)) {
-    throw new Error("The target tab no longer matches the configured website.");
-  }
-  if (!await hasWebsitePermission(tab.url)) {
-    throw new Error("Website access permission is unavailable.");
+  let tab;
+  try {
+    tab = await getTargetTab(tabId);
+    if (!matchesWebsite(tab.url, websiteConfig.url, session.targetUrl)) {
+      throw new Error("The target tab no longer matches the configured website.");
+    }
+    if (!await hasWebsitePermission(tab.url)) {
+      throw new Error("Website access permission is unavailable.");
+    }
+  } catch (error) {
+    if (
+      session.connectionId === connectionId &&
+      APPLICATION_SESSIONS.get(sender.tab.id) === session
+    ) {
+      await clearConnection(sender.tab.id, session);
+    }
+    throw error;
   }
   if (
     session.connectionId !== connectionId ||
@@ -515,8 +588,15 @@ async function executeWorkflowAction(message, sender) {
   switch (message.action) {
     case "focus_tab":
       return focusTargetTab(tab);
-    case "navigate":
-      return navigateTargetTab(tab, message.step, websiteConfig);
+    case "navigate": {
+      const navigation = navigateTargetTab(tab, message.step, session, sender);
+      session.navigation = navigation;
+      try {
+        return await navigation;
+      } finally {
+        if (session.navigation === navigation) session.navigation = null;
+      }
+    }
     default:
       if (!CONTENT_ACTIONS.has(message.action)) {
         throw new Error(`Unsupported browser action: ${message.action}`);

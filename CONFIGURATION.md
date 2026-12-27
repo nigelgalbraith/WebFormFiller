@@ -549,9 +549,11 @@ only want to fill the form and review it manually.
 Always verify the submit button selector and test
 the population workflow before enabling submission.
 
-Navigation is restricted to the configured website
-origin. Workflows involving different page paths
-may require additional support.
+Navigation is restricted to the configured website origin.
+A `navigate` step waits for its destination to finish loading before
+continuing. Subsequent actions use that authorised page; navigation
+or redirects to other pages disconnect the target. Initial connection
+still requires the configured page.
 
 ## 7. Workflow Settings
 

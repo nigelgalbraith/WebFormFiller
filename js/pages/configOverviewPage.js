@@ -1,9 +1,9 @@
 // IMPORTS
 import { el } from "../core/helpers.js";
-import { hasWebsiteConfig, getForms } from "../core/configmanager.js";
-import { buildFieldMappingPane } from "../panes/fieldmappingpane.js";
-import { buildLookupOverviewPane } from "../panes/lookupoverviewpane.js";
-import { buildButtonActionPane } from "../panes/buttonactionpane.js";
+import { hasWebsiteConfig, getForms } from "../core/configManager.js";
+import { buildFieldMappingPane } from "../panes/fieldMappingPane.js";
+import { buildLookupOverviewPane } from "../panes/lookupOverviewPane.js";
+import { buildButtonActionPane } from "../panes/buttonActionPane.js";
 
 // CONSTANTS
 const DIALOG_CLASS = "configuration-dialog";

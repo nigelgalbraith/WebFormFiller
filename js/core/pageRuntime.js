@@ -1,11 +1,11 @@
 // IMPORTS
-import { buildAppShell } from "./appshell.js";
-import { createEventBus } from "./eventbus.js";
-import { createPageLifecycle } from "./pagelifecycle.js";
-import { createSharedState } from "./sharedstate.js";
-import { initThemeToggle } from "../themetoggle.js";
-import { buildNavigationPane } from "../panes/navigationpane.js";
-import { buildFooterPane } from "../panes/footerpane.js";
+import { buildAppShell } from "./appShell.js";
+import { createEventBus } from "./eventBus.js";
+import { createPageLifecycle } from "./pageLifecycle.js";
+import { createSharedState } from "./sharedState.js";
+import { initThemeToggle } from "../themeToggle.js";
+import { buildNavigationPane } from "../panes/navigationPane.js";
+import { buildFooterPane } from "../panes/footerPane.js";
 
 // BUILD
 /** Creates the application runtime with shell, events, lifecycle and shared state */

@@ -1,7 +1,7 @@
 // IMPORTS
 import { el, renderHostTitle } from "../core/helpers.js";
-import { getLookupSettings } from "../core/configmanager.js";
-import { attachLookup, closeSuggestions } from "../core/lookupmanager.js";
+import { getLookupSettings } from "../core/configManager.js";
+import { attachLookup, closeSuggestions } from "../core/lookupManager.js";
 
 // CONSTANTS
 const PANE_CLASS = "pane pane-host--form-section";

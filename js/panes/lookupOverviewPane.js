@@ -1,6 +1,6 @@
 // IMPORTS
 import { el, renderHostTitle } from "../core/helpers.js";
-import { getLookupSettings } from "../core/configmanager.js";
+import { getLookupSettings } from "../core/configManager.js";
 
 // CONSTANTS
 const PANE_CLASS = "pane pane-host--lookup-overview";

@@ -167,6 +167,15 @@
                     ]
                 },
                 {
+                    "label": "Open New Tab",
+                    "style": "secondary",
+                    "steps": [
+                        {
+                            "action": "open_tab"
+                        }
+                    ]
+                },
+                {
                     "label": "Fill Form",
                     "steps": [
                         {

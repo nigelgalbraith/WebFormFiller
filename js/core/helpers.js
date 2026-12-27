@@ -3,20 +3,25 @@
 export const NOOP_PANE = Object.freeze({ destroy() {} });
 
 
-// FILE OPERATIONS
-/** Fetches JSON without using a cached response */
-export async function fetchJSON(url) {
-  const res = await fetch(url, { cache: "no-store" });
-  if (!res.ok) throw new Error(`Failed to load JSON: ${url} (${res.status})`);
-  return res.json();
-}
-
-
-/** Fetches plain text without using a cached response */
-export async function fetchText(url) {
-  const res = await fetch(url, { cache: "no-store" });
-  if (!res.ok) throw new Error(`Failed to load text: ${url} (${res.status})`);
-  return res.text();
+// BROWSER COMMUNICATION
+/** Sends a message to the browser extension and validates its response */
+export async function sendBackgroundMessage(message, action) {
+  const extension = globalThis.browser || globalThis.chrome;
+  if (action !== undefined && !extension?.runtime?.sendMessage) {
+    throw new Error("Browser extension is unavailable.");
+  }
+  const response = await extension.runtime.sendMessage(message);
+  if (!response) {
+    throw new Error(action === undefined
+      ? "No response received from the extension."
+      : `No response received for action: ${action}`);
+  }
+  if (!response.success) {
+    throw new Error(response.error || (action === undefined
+      ? "Extension operation failed."
+      : `Action failed: ${action}`));
+  }
+  return response;
 }
 
 
@@ -37,24 +42,6 @@ export function clearHost(host) {
 }
 
 
-/** Applies a list of CSS classes to a host element */
-export function addHostClasses(host, classes) {
-  (classes || []).forEach((name) => {
-    if (name) host.classList.add(name);
-  });
-  return host;
-}
-
-
-/** Renders a message into a host element */
-export function renderHostMessage(host, message, className, replace = true, tag = "div") {
-  if (replace) clearHost(host);
-  const box = el(tag, className, message);
-  host.appendChild(box);
-  return box;
-}
-
-
 /** Renders a host title element */
 export function renderHostTitle(host, title, className = "pane-title") {
   const heading = el("h2", className, title);
@@ -64,18 +51,6 @@ export function renderHostTitle(host, title, className = "pane-title") {
 
 
 // STRING OPERATIONS
-/** Converts a value to display title case */
-export function titleCase(value) {
-  return String(value || "")
-    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
-    .replace(/[-_]+/g, " ")
-    .replace(/\b\w/g, function (match) {
-      return match.toUpperCase();
-    })
-    .trim();
-}
-
-
 /** Checks whether a value is a non-empty string */
 export function isValidString(value) {
   return typeof value === "string" && value.trim().length > 0;

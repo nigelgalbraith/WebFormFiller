@@ -8,7 +8,6 @@
   // STATE
   const EXTENSION = globalThis.browser || globalThis.chrome;
   const SCRIPT_KEY = "__webFormFillerContentLoaded";
-  const DEFAULT_TIMEOUT = 10000;
   const POPULATION_SETTLE_TIME = 0;
   const POLL_INTERVAL = 150;
 
@@ -354,10 +353,7 @@ async function populateFields(message) {
     if (!requested) {
       throw new Error("Dropdown selection value is missing.");
     }
-    const timeout = Number.isInteger(message.timeout) && message.timeout > 0
-      ? message.timeout
-      : DEFAULT_TIMEOUT;
-    const deadline = Date.now() + timeout;
+    const deadline = Date.now() + message.timeout;
     let selected = findElements(step.selected_selector).filter(isVisible);
     if (selected.length > 1) {
       throw new Error("Multiple selected value elements found.");
@@ -442,10 +438,7 @@ async function populateFields(message) {
   /** Waits for an element to become visible or disappear */
   async function waitForElement(message, visible) {
     const selector = message.step.selector;
-    const timeout = Number.isInteger(message.timeout) && message.timeout > 0
-      ? message.timeout
-      : DEFAULT_TIMEOUT;
-    const deadline = Date.now() + timeout;
+    const deadline = Date.now() + message.timeout;
     while (true) {
       validateTarget(message.expectedUrl, message.configuredUrl);
       const elements = findElements(selector);
@@ -468,6 +461,9 @@ async function populateFields(message) {
 /** Routes content actions to their respective handlers */
 async function executeAction(message) {
   validateTarget(message.expectedUrl, message.configuredUrl);
+  if (!Number.isInteger(message.timeout) || message.timeout <= 0) {
+    throw new Error("Invalid workflow timeout.");
+  }
   switch (message.action) {
     case "populate":
       return populateFields(message);

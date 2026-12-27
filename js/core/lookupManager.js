@@ -1,6 +1,6 @@
 // IMPORTS
 import { el, clearHost } from "./helpers.js";
-import { getLookupFile, readLookupFile } from "./configmanager.js";
+import { getLookupFile, readLookupFile } from "./configManager.js";
 
 // CONSTANTS
 const LEADING_NUMBER_PATTERN = /^\s*(\d+[a-z]?(?:[/-]\d+[a-z]?)*)\s+/i;

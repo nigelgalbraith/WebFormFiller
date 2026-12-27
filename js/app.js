@@ -1,5 +1,5 @@
 // IMPORTS
-import { initFormPage } from "./pages/formpage.js";
+import { initFormPage } from "./pages/formPage.js";
 import { el, clearHost } from "./core/helpers.js";
 
 // STATE

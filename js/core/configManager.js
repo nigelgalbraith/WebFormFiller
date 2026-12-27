@@ -6,12 +6,6 @@ const APPLICATION_CONFIG = {
   application: {
     title: "Web Form Filler"
   },
-  appearance: {
-    font_family: "system-ui, sans-serif",
-    font_size: 16,
-    form_width: 800,
-    label_width: 200
-  },
   lookup: {
     minimum_characters: 3,
     maximum_results: 10,
@@ -236,18 +230,6 @@ export function getConfigurationName() {
 
 
 // RETRIEVE
-/** Returns the application configuration */
-export function getApplicationConfig() {
-  return APPLICATION_CONFIG;
-}
-
-
-/** Returns application appearance settings */
-export function getAppearanceSettings() {
-  return APPLICATION_CONFIG.appearance;
-}
-
-
 /** Returns the active website configuration */
 export function getWebsiteConfig() {
   if (!websiteConfig) {
@@ -288,11 +270,15 @@ export function getLookupSettings(field = {}) {
 export function getWorkflowSettings(formId) {
   const config = getWebsiteConfig();
   const form = getFormConfig(formId);
-  return {
+  const settings = {
     ...APPLICATION_CONFIG.workflow,
     ...(config.workflow || {}),
     ...(form.workflow || {})
   };
+  if (!Number.isInteger(settings.default_timeout) || settings.default_timeout <= 0) {
+    settings.default_timeout = APPLICATION_CONFIG.workflow.default_timeout;
+  }
+  return settings;
 }
 
 

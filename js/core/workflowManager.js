@@ -1,10 +1,10 @@
 // IMPORTS
-import { isValidString } from "./helpers.js";
+import { isValidString, sendBackgroundMessage } from "./helpers.js";
 import {
   getWebsiteConfig,
   getWorkflowSettings
-} from "./configmanager.js";
-import { mapForm, resolveValue } from "./fieldmapper.js";
+} from "./configManager.js";
+import { mapForm, resolveValue } from "./fieldMapper.js";
 
 // CONSTANTS
 const BROWSER_ACTIONS = new Set([
@@ -88,23 +88,6 @@ function publishStatus(events, message, type = "info") {
 
 
 // BROWSER COMMUNICATION
-/** Sends a message to the browser extension and validates its response */
-async function sendBackgroundMessage(message, action) {
-  const extension = globalThis.browser || globalThis.chrome;
-  if (!extension?.runtime?.sendMessage) {
-    throw new Error("Browser extension is unavailable.");
-  }
-  const response = await extension.runtime.sendMessage(message);
-  if (!response) {
-    throw new Error(`No response received for action: ${action}`);
-  }
-  if (!response.success) {
-    throw new Error(response.error || `Action failed: ${action}`);
-  }
-  return response;
-}
-
-
 /** Sends an action to the browser extension */
 async function executeBrowserAction(action, payload) {
   return sendBackgroundMessage({
@@ -215,6 +198,10 @@ async function executeStep(step, context) {
         step: resolved,
         timeout
       });
+      if (resolved.action === "navigate") {
+        context.state.set("targetTab", response.targetTab);
+        context.state.set("tabId", response.targetTab.id);
+      }
       if (resolved.action === "read") {
         variables[resolved.store_as] = response.value;
       }

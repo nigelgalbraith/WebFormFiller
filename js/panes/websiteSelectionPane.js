@@ -1,5 +1,5 @@
 // IMPORTS
-import { el, clearHost, renderHostTitle } from "../core/helpers.js";
+import { el, clearHost, renderHostTitle, sendBackgroundMessage } from "../core/helpers.js";
 import {
   loadWebsiteConfig,
   clearWebsiteConfig,
@@ -8,7 +8,7 @@ import {
   getConfigurationName,
   getForms,
   loadLookupFiles
-} from "../core/configmanager.js";
+} from "../core/configManager.js";
 
 // CONSTANTS
 const EXTENSION = globalThis.browser || globalThis.chrome;
@@ -53,12 +53,17 @@ function createFileRow(id, labelText, buttonText, directory = false) {
 function createFormRow() {
   const row = el("div", ROW_CLASS);
   const label = el("label", LABEL_CLASS, "Form");
+  const container = el("div", "file-selection");
   const select = el("select", SELECT_CLASS);
+  const status = el("div", STATUS_CLASS, "Not selected");
   label.htmlFor = FORM_SELECT_ID;
   select.id = FORM_SELECT_ID;
   select.name = FORM_SELECT_ID;
-  row.append(label, select);
-  return { row, select };
+  status.setAttribute("role", "status");
+  status.setAttribute("aria-live", "polite");
+  container.append(select, status);
+  row.append(label, container);
+  return { row, select, status };
 }
 
 
@@ -118,31 +123,6 @@ function updateConnectionStatus(status, message, type) {
 }
 
 
-/** Checks whether the target tab matches the active configuration */
-function matchesWebsite(targetTab) {
-  if (
-    !hasWebsiteConfig() ||
-    !targetTab ||
-    !Number.isInteger(targetTab.id) ||
-    !targetTab.url
-  ) {
-    return false;
-  }
-  try {
-    const config = getWebsiteConfig();
-    const targetUrl = new URL(targetTab.url);
-    const configuredUrl = new URL(config.url);
-    const targetPath = targetUrl.pathname.replace(/\/+$/, "");
-    const configuredPath = configuredUrl.pathname.replace(/\/+$/, "");
-    return targetUrl.origin === configuredUrl.origin &&
-      targetPath === configuredPath &&
-      (!configuredUrl.hash || targetUrl.hash === configuredUrl.hash);
-  } catch {
-    return false;
-  }
-}
-
-
 /** Returns the browser permission required by the configuration */
 function getWebsitePermission() {
   const config = getWebsiteConfig();
@@ -150,19 +130,6 @@ function getWebsitePermission() {
   return {
     origins: [`${origin}/*`]
   };
-}
-
-
-/** Sends a message to the extension background script */
-async function sendBackgroundMessage(message) {
-  const response = await EXTENSION.runtime.sendMessage(message);
-  if (!response) {
-    throw new Error("No response received from the extension.");
-  }
-  if (!response.success) {
-    throw new Error(response.error || "Extension operation failed.");
-  }
-  return response;
 }
 
 
@@ -192,11 +159,13 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
   const lookupButton = lookupControl.button;
   const lookupStatus = lookupControl.status;
   const formSelect = formControl.select;
+  const formStatus = formControl.status;
   const connectionStatus = connectionControl.status;
   const connectButton = connectionControl.button;
   let loading = false;
   let connecting = false;
   let destroyed = false;
+  let connectionVersion = 0;
   renderHostTitle(host, settings.title || "Configuration");
   grid.append(
     configControl.row,
@@ -228,12 +197,14 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
     formSelect.disabled = busy || !configured || !connected;
     connectButton.disabled = busy || !configured;
     connectButton.hidden = !configured || connected || busy;
+    updateFormStatus();
   }
 
 
   // CONNECTION
   /** Clears the currently associated target tab */
   function clearTargetTab() {
+    connectionVersion++;
     state.set("tabId", null);
     state.set("targetTab", null);
   }
@@ -252,7 +223,7 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
       return;
     }
     const targetTab = state.get("targetTab");
-    if (!matchesWebsite(targetTab)) {
+    if (!targetTab || !Number.isInteger(targetTab.id)) {
       state.set("tabId", null);
       updateConnectionStatus(
         connectionStatus,
@@ -269,6 +240,37 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
       `Connected to ${name}`,
       "connected"
     );
+  }
+
+
+  /** Refreshes connection state using the background script's validation */
+  async function refreshTargetTab() {
+    if (loading || connecting || destroyed || state.get("workflowRunning")) return;
+    if (!hasWebsiteConfig()) {
+      clearTargetTab();
+      refreshConnection();
+      updateControls();
+      return;
+    }
+    const config = getWebsiteConfig();
+    const version = ++connectionVersion;
+    try {
+      const response = await sendBackgroundMessage({ type: "target:get" });
+      if (destroyed || version !== connectionVersion || getWebsiteConfig() !== config) return;
+      const targetTab = response.targetTab;
+      if (targetTab && !Number.isInteger(targetTab.id)) {
+        throw new Error("Invalid target tab information.");
+      }
+      state.set("targetTab", targetTab || null);
+      state.set("tabId", targetTab?.id ?? null);
+      refreshConnection();
+      updateControls();
+    } catch (error) {
+      if (destroyed || version !== connectionVersion) return;
+      clearTargetTab();
+      updateConnectionStatus(connectionStatus, error.message, "disconnected");
+      updateControls();
+    }
   }
 
 
@@ -316,8 +318,8 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
         websiteConfig: getWebsiteConfig()
       });
       if (destroyed) return;
-      if (!matchesWebsite(response.targetTab)) {
-        throw new Error("The connected tab does not match the configuration.");
+      if (!response.targetTab || !Number.isInteger(response.targetTab.id)) {
+        throw new Error("Failed to connect to the website tab.");
       }
       state.set("targetTab", response.targetTab);
       state.set("tabId", response.targetTab.id);
@@ -342,9 +344,21 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
 
 
   // SELECTION
+  /** Updates the selected form status message */
+  function updateFormStatus() {
+    const form = hasWebsiteConfig()
+      ? getForms().find((item) => item.id === formSelect.value)
+      : null;
+    formStatus.textContent = form
+      ? `${form.name} selected`
+      : "Not selected";
+  }
+
+
   /** Updates the shared form selection */
   function updateSelection() {
     const formId = formSelect.value || null;
+    updateFormStatus();
     state.set("formId", formId);
     events.emit("form:changed", {
       formId
@@ -457,7 +471,21 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
 
   /** Updates control availability when a workflow changes */
   function onWorkflowChange() {
+    if (state.get("workflowRunning")) {
+      connectionVersion++;
+    } else {
+      refreshTargetTab();
+    }
     updateControls();
+  }
+
+
+  /** Refreshes the connection after the target page changes */
+  function onTabUpdated(tabId, changeInfo) {
+    if (state.get("targetTab")?.id !== tabId) return;
+    if (changeInfo.url || changeInfo.status === "complete") {
+      refreshTargetTab();
+    }
   }
 
 
@@ -478,6 +506,7 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
       }
     }
     refreshConnection();
+    refreshTargetTab();
     updateSelection();
     updateControls();
   }
@@ -498,6 +527,12 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
     "state:changed:workflowRunning",
     onWorkflowChange
   );
+  if (EXTENSION?.tabs?.onUpdated) {
+    EXTENSION.tabs.onUpdated.addListener(onTabUpdated);
+  }
+  if (EXTENSION?.permissions?.onRemoved) {
+    EXTENSION.permissions.onRemoved.addListener(refreshTargetTab);
+  }
   initialiseSelection();
 
 
@@ -513,6 +548,12 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
     formSelect.removeEventListener("change", onFormChange);
     offTargetTab();
     offWorkflow();
+    if (EXTENSION?.tabs?.onUpdated) {
+      EXTENSION.tabs.onUpdated.removeListener(onTabUpdated);
+    }
+    if (EXTENSION?.permissions?.onRemoved) {
+      EXTENSION.permissions.onRemoved.removeListener(refreshTargetTab);
+    }
   }
 
   return { node: host, destroy };
