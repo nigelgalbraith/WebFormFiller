@@ -113,12 +113,13 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
     item.setAttribute("role", "status");
   }
   renderHostTitle(host, settings.title || "Configuration");
+  const formRow = row("Form", select.id, select, selected);
   grid.append(
     json.node,
     csv.node,
     row("Configuration Lock", "", lock, retry, note),
     row("Master Password", "", manage),
-    row("Form", select.id, select, selected),
+    formRow,
     row("Connection", "", status, connect),
     row("Remember Config", remember.id, remember)
   );
@@ -206,6 +207,7 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
     csv.status.textContent = count
       ? count + " CSV file(s)"
       : "Not selected";
+    formRow.hidden = forms.length < 2;
     select.replaceChildren();
     if (forms.length !== 1) {
       select.add(new Option("Select a form", ""));
