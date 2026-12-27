@@ -1,15 +1,16 @@
 # Configuration Guide
 
-Web Form Filler uses JSON files to define website forms,
-field mappings, CSV lookups and workflow actions.
+WebFormFiller uses a JSON file to define one website and one or more forms.
+Each form has its own fields, mappings and workflow buttons. CSV lookups are optional.
 
-Each configuration describes one website and can contain
-multiple forms. No programming is required.
+## 1. Working example
 
-## 1. Working Example
+Save this complete configuration as `ExampleConfig.json`. Open the
+[RoboForm test page](https://www.roboform.com/filling-test-all-fields),
+launch WebFormFiller and choose **Load Configuration**. Grant access if prompted.
+Enter fictional names and click **Fill Form**. This example does not submit the form.
 
-Save the following as `ExampleConfig.json` and load it
-into Web Form Filler.
+Later examples show individual parts to add to a configuration.
 
 ```json
 {
@@ -82,7 +83,24 @@ into Web Form Filler.
 | workflow | Optional workflow settings |
 | buttons | Configurable workflow buttons |
 
-Field IDs must be unique within each form.
+Use a unique form ID within `forms` and unique field IDs across all sections of each form.
+Every form needs at least one section, a `mappings` array and at least one button with steps.
+
+To add another form, append a complete form object to `forms`.
+
+### Website matching
+
+Use an absolute HTTP or HTTPS `url`. WebFormFiller remembers one configuration per
+origin (protocol, hostname and port). Different pages on that origin share the entry.
+
+Connecting also checks the path, query string and fragment. Trailing path slashes
+are ignored. For example, `/order?id=101` and `/order?id=202` are different targets.
+
+Query parameter order matters. An unexpected redirect can prevent connection.
+
+Automatic restoration never opens a website tab. If the originating tab does not
+match, click **Connect** to open the configured page. A manual connection reuses
+the originating tab when it matches.
 
 ## 3. Field Types
 
@@ -158,8 +176,11 @@ an input field.
 
 ## 4. Field Mappings
 
-Mappings transfer values from Web Form Filler to
-the target website.
+Put mapping objects in the form's `mappings` array. A single placeholder such as
+`{email}` preserves the field value's type. Combined templates produce trimmed text.
+
+Every referenced field must exist in the same form. Conflicting values for the
+same selector cause an error. See Section 7 for empty-value handling.
 
 ### Single Destination
 
@@ -223,9 +244,7 @@ tabs or sections.
 ]
 ```
 
-These objects belong inside the form's `mappings` array.
-
-A populate action with a group processes only matching mappings:
+To populate just the details group, add this step to a button's `steps` array.
 
 ```json
 {
@@ -234,10 +253,8 @@ A populate action with a group processes only matching mappings:
 }
 ```
 
-If `group` is omitted, all mappings are processed. Group names
-are case-sensitive. A requested group must match at least one
-mapping. The group name is a configuration label, not a CSS selector;
-use workflow actions to display the appropriate website tab first.
+Omitting `group` processes all mappings. Group names are case-sensitive and must
+match at least one mapping. Display the relevant website section before populating it.
 
 ### Finding CSS Selectors
 
@@ -265,15 +282,15 @@ to the target website.
 Lookup fields provide autocomplete suggestions and can
 populate multiple fields from a selected CSV record.
 
-Example file: `ChristchurchStreets.csv`
+Example rows from `ChristchurchStreets.csv`
 
 ```csv
 Street,Suburb,City,Postcode
 Abberfield Lane,St Albans,Christchurch,8014
-Abbey Place,Shirley,Christchurch,8013
+Abberley Crescent,St Albans,Christchurch,8014
 ```
 
-Example lookup field:
+Add this field to a section's `fields` array.
 
 ```json
 {
@@ -313,13 +330,24 @@ exist in the form.
 | ignore_leading_number | Ignores house numbers when searching |
 | preserve_leading_number | Retains entered house numbers |
 
-Select the folder containing the CSV files using
-the Lookup Folder control.
+### Selecting and updating CSV files
 
-Do not use absolute filesystem paths in `source`.
+1. Click **Select Lookup Folder** and choose the folder containing the required files.
+2. Use paths relative to that folder. For example, `addresses/Streets.csv` refers to a file inside the `addresses` subfolder. Absolute paths are rejected.
+3. Include the required CSV files for every form. Missing, duplicate or zero-byte required files are rejected before replacing the active set. Unrelated files are ignored.
 
-If no lookup fields are configured, the Lookup Folder
-control is automatically hidden.
+The default search starts after 3 characters, returns up to 10 suggestions and
+ignores case. A top-level `lookup` object can supply shared settings. Field settings take precedence.
+
+Reloading JSON for the same origin reuses compatible loaded CSV files. Switching
+origins clears the active lookups. If no form uses a lookup, **Lookup Folder** is hidden.
+
+With **Remember Config** enabled, a same-origin replacement updates the encrypted
+copy. If required CSV files are unavailable, the previous saved entry remains until
+you select a valid folder. Saving a configuration without lookups removes the saved
+CSV copies for that origin. Original files remain unchanged.
+
+After editing a CSV on disk, select its folder again to refresh the loaded copy.
 
 ## 6. Workflow Buttons
 
@@ -334,7 +362,7 @@ Workflow buttons execute configured actions in order.
 | clear | Reset form values | — |
 | confirm | Request confirmation | message |
 | click | Click a website element | selector |
-| select | Select a standard or searchable website dropdown option | selector, value; searchable: option_selector, selected_selector |
+| select | Select a standard or searchable website dropdown option | selector, value, plus option_selector and selected_selector for searchable lists |
 | read | Read a website value | selector, store_as, optional attribute |
 | wait_for | Wait for a visible element | selector, timeout |
 | wait_until_gone | Wait for an element to disappear | selector, timeout |
@@ -346,10 +374,11 @@ Timeouts are specified in milliseconds.
 
 ### Opening a New Browser Tab
 
-Use `open_tab` to open the URL defined by the website
-configuration and connect the new browser tab to Web Form Filler.
-The action works when the previous target browser tab has been
-closed, provided website access permission has already been granted.
+An `open_tab` step always opens the configured URL in a fresh background tab,
+even when the current tab already matches. It can reconnect after the previous
+target closes. Grant website permission through **Connect** first.
+
+Add this object to `buttons` to open a fresh tab and keep the current form values and lookups.
 
 ```json
 {
@@ -361,21 +390,10 @@ closed, provided website access permission has already been granted.
 }
 ```
 
-Add this button to the form's `buttons` array.
+The previous tab stays open. Subsequent actions target the new tab. Add
+`focus_tab` after `open_tab` to bring it to the foreground.
 
-The new browser tab becomes the target for all subsequent workflow
-actions in the current Web Form Filler instance. Previously opened
-browser tabs remain open and are no longer the connected target.
-Existing form values and lookup data are preserved.
-
-The new tab opens in the background. Use `focus_tab` after
-`open_tab` if the new tab should become active immediately.
-
-A workflow can establish its own website connection by placing
-`open_tab` before any action that requires a connected browser tab.
-Local actions such as `validate` and `confirm` may run first.
-
-To open a fresh target tab and reset the local form, use:
+To reset the local form only after the new connection succeeds, use this button.
 
 ```json
 {
@@ -388,14 +406,25 @@ To open a fresh target tab and reset the local form, use:
 }
 ```
 
-If `open_tab` fails, the workflow stops even when `stop_on_error`
-is false. This prevents later actions from targeting the previous
-browser tab or clearing the local form after a failed connection.
-If website access permission is missing, use the Connect control
-to grant access before running the workflow.
+Place `open_tab` before actions that need a connected tab. Local validation or
+confirmation can run first. A failed `open_tab` always stops the workflow.
 
-`open_tab` uses the extension's existing connection and page-loading
-logic; it does not accept a separate URL or action timeout.
+It uses the configured `url` and the browser connection timeout, regardless of the step timeout.
+
+### Navigation
+
+Use `navigate` to change the page in the connected tab. Relative URLs resolve
+against the current page. The destination must stay on the configured origin.
+
+```json
+{
+    "action": "navigate",
+    "url": "/orders?id={order_id}"
+}
+```
+
+Define `order_id` in the form. The workflow waits for the destination to load
+and checks the resulting URL. A different path, query or fragment can disconnect the target.
 
 ### Standard Website Dropdowns
 
@@ -442,21 +471,17 @@ selects it and verifies the displayed selection after the menu closes.
 
 Multiple exact matching options cause an error. Keep the option
 selector scoped to the relevant dropdown wherever possible.
+
 The selected-value selector must identify at most one visible
-element. These selectors must be adapted to the actual website;
-the example above is illustrative.
+element. Adapt these selectors to the actual website.
 
 Do not map directly to a hidden input representing a custom
 dropdown's underlying value. Select the visible option instead.
 
-### Multi-tab Forms
+### Multi-tab forms
 
-Activate the target browser tab before interacting with dynamic
-forms. Some sites do not reliably retain changes while running
-in a background browser tab.
-
-Use `click` and `wait_for` to select each website form tab
-and wait for its fields before populating the corresponding group.
+For tabs inside a website, use `click` and `wait_for` before populating each group.
+Some dynamic forms require the browser tab to be active.
 
 ```json
 {
@@ -464,64 +489,24 @@ and wait for its fields before populating the corresponding group.
     "steps": [
         { "action": "validate" },
         { "action": "focus_tab" },
-        {
-            "action": "click",
-            "selector": "#details-tab[role='tab']"
-        },
-        {
-            "action": "wait_for",
-            "selector": "#details-tab[aria-selected='true']"
-        },
-        {
-            "action": "wait_for",
-            "selector": "#customerName"
-        },
-        {
-            "action": "populate",
-            "group": "details"
-        },
-        {
-            "action": "click",
-            "selector": "#billing-tab[role='tab']"
-        },
-        {
-            "action": "wait_for",
-            "selector": "#billing-tab[aria-selected='true']"
-        },
-        {
-            "action": "wait_for",
-            "selector": "#billingName"
-        },
-        {
-            "action": "populate",
-            "group": "billing"
-        },
-        {
-            "action": "click",
-            "selector": "#details-tab[role='tab']"
-        },
-        {
-            "action": "wait_for",
-            "selector": "#details-tab[aria-selected='true']"
-        },
-        {
-            "action": "wait_for",
-            "selector": "#customerName"
-        },
-        { "action": "focus_tab" }
+        { "action": "click", "selector": "#details-tab[role='tab']" },
+        { "action": "wait_for", "selector": "#details-tab[aria-selected='true']" },
+        { "action": "wait_for", "selector": "#customerName" },
+        { "action": "populate", "group": "details" },
+        { "action": "click", "selector": "#billing-tab[role='tab']" },
+        { "action": "wait_for", "selector": "#billing-tab[aria-selected='true']" },
+        { "action": "wait_for", "selector": "#billingName" },
+        { "action": "populate", "group": "billing" },
+        { "action": "click", "selector": "#details-tab[role='tab']" },
+        { "action": "wait_for", "selector": "#details-tab[aria-selected='true']" },
+        { "action": "wait_for", "selector": "#customerName" }
     ]
 }
 ```
 
-This example uses the mapping groups from Section 4 and returns
-to the Details tab for manual review. It contains no save or
-submit actions.
-
-The extension uses focus, input, change and blur events to
-populate fields and checks the resulting values. A successful
-population does not guarantee that every website retains values
-after a later tab switch or saves them internally. Test the entire
-workflow using fictional data before using it on real records.
+This example uses the groups in Section 4 and returns to Details for review.
+It assumes switching sections leaves the URL unchanged. Test with fictional data
+and verify that both sections retain their values after switching.
 
 ### Fill and Submit
 
@@ -549,40 +534,60 @@ only want to fill the form and review it manually.
 Always verify the submit button selector and test
 the population workflow before enabling submission.
 
-Navigation is restricted to the configured website origin.
-A `navigate` step waits for its destination to finish loading before
-continuing. Subsequent actions use that authorised page; navigation
-or redirects to other pages disconnect the target. Initial connection
-still requires the configured page.
+## 7. Workflow settings
 
-## 7. Workflow Settings
-
-Optional workflow settings can be defined at website
-or form level.
+Add the `workflow` property at website or form level. Form settings override
+individual website settings. The following object shows the defaults.
 
 ```json
-"workflow": {
-    "default_timeout": 10000,
-    "stop_on_error": true,
-    "overwrite_existing": true
+{
+    "workflow": {
+        "default_timeout": 10000,
+        "stop_on_error": true,
+        "overwrite_existing": true,
+        "skip_empty_values": true
+    }
 }
 ```
 
 | Property | Default | Purpose |
-|----------|---------|---------|
-| default_timeout | 10000 | Default action timeout |
-| stop_on_error | true | Stop when an action fails; validation and opening a new tab always stop on error |
-| overwrite_existing | true | Replace existing website values |
+|---|---|---|
+| `default_timeout` | `10000` | Default timeout in milliseconds for actions that support it |
+| `stop_on_error` | `true` | Stop on failure. Failed validation and failed `open_tab` always stop execution |
+| `overwrite_existing` | `true` | Allow changes to existing website values |
+| `skip_empty_values` | `true` | Omit mappings whose resolved value is empty |
 
-## 8. Inspecting a Configuration
+### Empty values and overwriting
 
-Use the navigation controls in Web Form Filler:
+| `overwrite_existing` | `skip_empty_values` | Empty mapping | Different non-empty value in an occupied field |
+|---|---|---|---|
+| `true` | `true` | Skip | Replace |
+| `true` | `false` | Send the empty value | Replace |
+| `false` | `true` | Skip | Report a conflict |
+| `false` | `false` | Skip | Report a conflict |
 
-- **View Config** — displays the loaded JSON.
-- **Config Overview** — displays field mappings,
-  lookup settings and workflow actions.
-- **Config Help** — opens this guide.
-- **Theme** — switches between light and dark mode.
+The default protects an existing website value when its mapped input is blank.
+
+An empty value includes `null`, an undefined value on a known field, an empty string
+or whitespace-only text. Numeric `0` and Boolean `false` are valid values.
+
+The check applies to the final resolved value. For example, `{first_name} {last_name}`
+still sends the first name if only the last name is blank. A literal separator
+such as a comma can leave a non-empty result even when both inputs are blank.
+
+If every mapping is skipped, `populate` reports **No fields available to populate.**
+
+A conflict can prevent the entire population step. Only enable empty-value
+overwriting if you intend to clear supported destination fields.
+
+## 8. Inspecting a configuration
+
+- **View Config** displays the loaded JSON.
+- **Config Overview** displays field mappings, lookup settings and workflow actions.
+- **Config Help** opens this guide.
+- **Theme** switches between light and dark mode.
+
+For encrypted storage, locking and password recovery, see the [README](README.md).
 
 ## 9. Complete Examples
 
@@ -593,5 +598,4 @@ Use the navigation controls in Web Form Filler:
 Configurations and lookup files can be customised
 without rebuilding or reinstalling the extension.
 
-Keep private website configurations and customer data local;
-do not include them in a public repository.
+Keep private configurations, customer data and recovery keys outside public repositories.

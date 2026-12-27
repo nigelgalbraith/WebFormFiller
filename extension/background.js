@@ -45,7 +45,8 @@ function matchesWebsite(url, configured, expected = configured) {
   const page = new URL(expected);
   return actual.pathname.replace(/\/+$/, "") ===
     page.pathname.replace(/\/+$/, "") &&
-    (!page.hash || actual.hash === page.hash);
+    actual.search === page.search &&
+    actual.hash === page.hash;
 }
 
 
@@ -252,7 +253,9 @@ async function connectWebsite(message, app) {
   }
   await disconnect(app.id);
   await checkPermission(config.url);
-  let tab = await getSource(app.id);
+  let tab = message.forceNewTab === true
+    ? null
+    : await getSource(app.id);
   if (!matchesWebsite(tab?.url, config.url)) {
     if (message.automatic === true) {
       return result(null);

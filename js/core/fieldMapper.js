@@ -6,6 +6,7 @@ import { getFormConfig, getWorkflowSettings } from "./configManager.js";
 const PLACEHOLDER_PATTERN = /\{([^{}]+)\}/g;
 const SINGLE_FIELD_PATTERN = /^\{([^{}]+)\}$/;
 
+
 // VALUES
 /** Retrieves a field value using its configuration ID */
 function getValue(fieldId, values) {
@@ -54,10 +55,10 @@ function validateMapping(mapping) {
 
 // BUILD
 /** Converts a mapping into individual destination instructions */
-function createMappingInstructions(mapping, values, overwriteExisting) {
+function createMappingInstructions(mapping, values, overwriteExisting, skipEmptyValues) {
   validateMapping(mapping);
   const value = resolveValue(mapping.value, values);
-  if (isEmptyValue(value) && !overwriteExisting) return [];
+  if (isEmptyValue(value) && (skipEmptyValues || !overwriteExisting)) return [];
   return mapping.targets.map(function (target) {
     return {
       selector: target.trim(),
@@ -69,7 +70,7 @@ function createMappingInstructions(mapping, values, overwriteExisting) {
 
 
 /** Builds destination instructions and rejects conflicting mappings */
-export function buildMappings(mappings, values, overwriteExisting = false) {
+export function buildMappings(mappings, values, overwriteExisting = false, skipEmptyValues = true) {
   if (!Array.isArray(mappings)) {
     throw new Error("Invalid field mappings configuration.");
   }
@@ -78,7 +79,8 @@ export function buildMappings(mappings, values, overwriteExisting = false) {
     const mappingInstructions = createMappingInstructions(
       mapping,
       values,
-      overwriteExisting
+      overwriteExisting,
+      skipEmptyValues !== false
     );
     for (const instruction of mappingInstructions) {
       const existing = instructions.get(instruction.selector);
@@ -110,6 +112,7 @@ export function mapForm(formId, values, group = undefined) {
   return buildMappings(
     mappings,
     values,
-    workflowSettings.overwrite_existing === true
+    workflowSettings.overwrite_existing === true,
+    workflowSettings.skip_empty_values !== false
   );
 }

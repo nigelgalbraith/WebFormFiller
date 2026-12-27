@@ -14,7 +14,8 @@ const APPLICATION_CONFIG = {
   workflow: {
     default_timeout: 10000,
     stop_on_error: true,
-    overwrite_existing: true
+    overwrite_existing: true,
+    skip_empty_values: true
   }
 };
 
@@ -212,7 +213,10 @@ export async function loadWebsiteConfig(file, lookupFiles = []) {
   }
   validateWebsiteConfig(config);
   const files = Array.from(lookupFiles);
-  const pending = files.length ? collectLookupFiles(files) : new Map();
+  const required = getLookupPaths(config);
+  const pending = files.length
+    ? collectLookupFiles(files, required)
+    : new Map();
   websiteConfig = config;
   localFiles = pending;
   configurationName = file.name;
@@ -286,20 +290,47 @@ export function getWorkflowSettings(formId) {
 
 
 // LOCAL LOOKUPS
-/** Validates CSV files before replacing active lookups */
-function collectLookupFiles(files) {
-  const selectedFiles = Array.from(files || []);
+/** Collects the unique CSV paths required by all configured forms */
+function getLookupPaths(config) {
+  const paths = new Set();
+  for (const form of config.forms) {
+    for (const section of form.sections) {
+      for (const field of section.fields) {
+        if (field.type !== "lookup") continue;
+        const source = field.source ?? config.lookup?.source;
+        if (!isValidString(source)) {
+          throw new Error(`Missing lookup source for ${field.id}.`);
+        }
+        const path = normalisePath(source);
+        if (!/\.csv$/i.test(path)) {
+          throw new Error(`Unsupported lookup file type: ${path}`);
+        }
+        paths.add(path);
+      }
+    }
+  }
+  return paths;
+}
+
+
+/** Checks the complete folder before replacing any working lookup files */
+function collectLookupFiles(files, required) {
   const loadedFiles = new Map();
-  for (const file of selectedFiles) {
-    if (!/\.csv$/i.test(file.name)) continue;
+  for (const file of Array.from(files || [])) {
+    if (!/\.csv$/i.test(file?.name)) continue;
     const path = getRelativeFilePath(file);
+    if (!required.has(path)) continue;
     if (loadedFiles.has(path)) {
       throw new Error(`Duplicate lookup file: ${path}`);
     }
+    if (typeof file.text !== "function" || file.size === 0) {
+      throw new Error(`Invalid or empty lookup file: ${path}`);
+    }
     loadedFiles.set(path, file);
   }
-  if (loadedFiles.size === 0) {
-    throw new Error("No CSV lookup files found.");
+  const missing = [...required].filter(path => !loadedFiles.has(path));
+  if (missing.length) {
+    throw new Error(`Missing lookup files: ${missing.join(", ")}`);
   }
   return loadedFiles;
 }
@@ -313,8 +344,8 @@ export function hasLookupFiles() {
 
 /** Registers a manually selected lookup folder */
 export function loadLookupFiles(files) {
-  getWebsiteConfig();
-  localFiles = collectLookupFiles(files);
+  const required = getLookupPaths(getWebsiteConfig());
+  localFiles = collectLookupFiles(files, required);
   return localFiles.size;
 }
 

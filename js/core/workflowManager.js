@@ -110,7 +110,8 @@ async function openTargetTab(context) {
   context.state.set("tabId", null);
   const response = await sendBackgroundMessage({
     type: "target:connect",
-    websiteConfig
+    websiteConfig,
+    forceNewTab: true
   }, "open_tab");
   const targetTab = response.targetTab;
   if (!targetTab || !Number.isInteger(targetTab.id)) {

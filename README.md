@@ -1,38 +1,33 @@
 # WebFormFiller
 
-WebFormFiller is a Firefox desktop extension for filling web forms using JSON
-configurations, CSV lookups and custom workflows. Enter information once and
-map it to multiple website fields.
+WebFormFiller is a Firefox desktop extension that opens in a separate tab.
+Enter details once, then use a JSON configuration to fill fields on a website.
+One configuration can contain multiple forms, optional CSV lookups and custom workflows.
 
-The extension opens in a separate tab. Load files manually or tick **Remember
-Config** to save an encrypted local copy for future visits.
+Load files manually without a password, or tick **Remember Config** to keep an encrypted local copy for future visits.
 
 ## Installation
 
-1. Open [GitHub Releases](../../releases/latest).
-2. Download the signed `.xpi` file under **Assets**.
-3. Open `about:addons` in Firefox.
-4. Click the gear icon and select **Install Add-on From File…**.
-5. Select the downloaded file and confirm installation.
+1. Open [GitHub Releases](../../releases/latest) and download the signed `.xpi` under **Assets** when available.
+2. Open `about:addons` in Firefox.
+3. Click the gear icon and select **Install Add-on From File…**.
+4. Select the downloaded file and confirm installation.
 
-No Mozilla account, Python installation or local server is required to use
-the signed extension. Unsigned ZIP packages in `dist/` are for testing and
-Mozilla submission.
+Using the signed extension requires no Mozilla account, Python installation or local server.
+For unsigned ZIP packages, see [Testing the extension](#testing-the-extension).
 
-## Features
+## Getting started
 
-- Multiple forms per website configuration.
-- Automatic website detection and restoration of remembered settings.
-- Manual JSON loading and optional CSV autocomplete.
-- Default values, constants and input validation.
-- Multiple destination fields, combined values and named mapping groups.
-- Sequential workflows, tab switching and same-site navigation.
-- Native and searchable dropdowns, field events and value verification.
-- Configurable overwriting of existing website values.
-- Encrypted local storage, session locking and recovery keys.
-- Light and dark themes.
+1. Open the website and select **Web Form Filler** from Firefox's Extensions menu.
+2. If a saved configuration does not open, click **Load Configuration** and select your JSON file.
+3. If prompted, click **Connect** and grant access to the configured website.
+4. If **Lookup Folder** appears and no files are loaded, click **Select Lookup Folder** and choose your CSV folder.
+5. Select a form, enter your details and run the required workflow.
+6. Review the populated fields on the website.
 
-## Navigation
+Opening WebFormFiller does not run a workflow. Review any unfamiliar configuration before running it. A workflow can click a website's submit button.
+
+## Controls
 
 | Control | Purpose |
 |---|---|
@@ -40,150 +35,140 @@ Mozilla submission.
 | Config Overview | Review mappings, lookups and workflow actions |
 | Config Help | Open the configuration guide on GitHub |
 | Theme | Switch between light and dark mode |
-
-View Config and Config Overview are available after loading a configuration.
-Opening them preserves entered form values.
-
-## Configuration Controls
-
-| Control | Purpose |
-|---|---|
 | Website Config | Load or replace a JSON configuration |
-| Lookup Folder | Select a folder containing the required CSV files |
-| Configuration Lock | Lock or unlock remembered settings |
-| Master Password | Click **Manage Password** to change your password or replace your recovery key |
-| Form | Select a form from the loaded configuration |
-| Connection | Check website access or connect manually |
+| Lookup Folder | Select the CSV folder when a form uses lookups |
+| Configuration Lock | Lock the session or unlock a remembered configuration |
+| Manage Password | Change the master password or replace the recovery key |
+| Form | Choose a form from the current configuration |
+| Connection | Check the connection or connect manually |
 | Remember Config | Save or remove the encrypted copy for this website |
 
-## Getting Started
+**View Config** and **Config Overview** preserve entered form values.
 
-1. Open the website and select **Web Form Filler** from Firefox's Extensions menu.
-2. If no saved configuration opens, click **Load Configuration** and select a JSON file.
-3. If prompted, click **Connect** and grant access to the configured website.
-4. If **Lookup Folder** appears, click **Select Lookup Folder** and choose your CSV folder.
-5. Select a form, enter your details and run the required workflow.
-6. Review the populated fields on the website.
+## Website detection and tabs
 
-WebFormFiller reuses the originating tab when it matches the configured page.
-If you are on another page, **Connect** can open the configured page in a new tab.
-Opening WebFormFiller does not run a workflow.
+WebFormFiller looks up remembered configurations by **origin** (protocol, hostname and port).
+Pages on the same origin share one remembered entry.
 
-## Remember Configuration
+Connecting to a tab also requires the configured path, query string and fragment to match.
+Trailing slashes on the path are ignored. For example, a configuration for
+`/order?id=101` will not connect to `/order?id=202`.
 
-Manual loading works without a master password.
+- Automatic restoration can load your configuration without opening a new website tab. Click **Connect** to open the configured page if needed.
+- A manual connection reuses the originating tab when it matches. Otherwise it opens the configured page in a new tab.
+- An `open_tab` workflow step always requests a new tab. Subsequent steps use that tab.
+- A `navigate` step must stay on the configured origin. If the page changes unexpectedly, check the URL before reconnecting.
+
+## Forms and mappings
+
+Configurations support default values, constants, validation, multiple destinations, combined values and named mapping groups.
+Workflows support native and searchable dropdowns, field events and value verification.
+
+Two settings in the website or form `workflow` section control how **Populate** handles values. Form settings override website settings.
+
+| Setting | Default | Behaviour |
+|---|---|---|
+| `overwrite_existing` | `true` | Allows mapped values to replace existing website data |
+| `skip_empty_values` | `true` | Skips mappings that resolve to empty or whitespace-only values |
+
+By default, a blank input leaves the corresponding website field untouched. Zero and `false` are valid values.
+
+To deliberately send empty values, set `overwrite_existing` to `true` and `skip_empty_values` to `false`.
+
+With overwriting disabled, a conflicting existing value can stop the population step.
+
+If every mapping is skipped, the workflow reports **No fields available to populate.**
+
+See the [Configuration Guide](CONFIGURATION.md) for JSON examples, field types, CSS selectors, lookups and workflows.
+
+## Remembering configurations
 
 ### First use
 
-1. Load the JSON configuration and any required CSV files.
+1. Load your JSON and any required CSV files.
 2. Tick **Remember Config**.
 3. Create and confirm a master password of at least 12 characters.
-4. Choose **Copy key** or **Save as TXT** and store the recovery key securely.
-5. Verify that you can retrieve the key, then click **I have saved my key**.
-6. Check that the status reads **Saved to encrypted storage**.
+4. Choose **Copy key** or **Save as TXT** and store the recovery key privately.
+5. Verify that you can retrieve the complete key, then click **I have saved my key**.
+6. Check for **Saved to encrypted storage**.
 
-One master password and one current recovery key cover all remembered
-websites in the same Firefox profile.
+One master password and one current recovery key cover all remembered websites in the same Firefox profile.
 
 ### Returning to a website
 
-Open the website and launch WebFormFiller. Enter your master password if
-prompted. WebFormFiller restores the saved JSON and associated CSV lookups.
-Websites without remembered settings open in manual mode.
+Open the website and launch WebFormFiller. Enter the master password if prompted.
+WebFormFiller restores the saved JSON and associated CSV copies. Websites without remembered settings open in manual mode.
 
-| Configuration Lock status | Meaning |
+| Status | Meaning |
 |---|---|
 | No configuration loaded | Select a JSON file |
 | Configuration not remembered | The current configuration is loaded manually |
-| Saved to encrypted storage | The configuration has been saved locally |
-| Restored from encrypted storage | The saved configuration has been loaded |
+| Saved to encrypted storage | The current configuration was saved locally |
+| Restored from encrypted storage | The saved configuration was loaded |
 | Configuration locked | Click **Unlock** to restore access |
+| Select a lookup folder to update the saved configuration. | The previous saved copy remains until the required CSV files are loaded |
 
-### Updating or forgetting a configuration
+### Updating JSON and CSV files
 
-- Each website origin (protocol, hostname and port) has one remembered entry.
-  Different pages on the same origin share that entry.
-- With a remembered configuration loaded, choosing another JSON file for
-  the same origin replaces the saved copy. Reselect the lookup folder if needed.
-- After editing an original CSV file, select its folder again to refresh
-  the saved copy. WebFormFiller saves only files referenced by lookup fields.
-- To forget one website, unlock its configuration and untick **Remember Config**.
-  The original JSON and CSV files remain unchanged.
+- Reloading JSON for the same origin reuses compatible loaded CSV files. Switching origins clears the active lookups.
+- When a remembered configuration is loaded, choosing another JSON for the same origin updates its saved entry. If required CSV files are missing, select the correct folder to complete the update.
+- A configuration without lookups hides **Lookup Folder** and needs no CSV files. Saving it replaces any previous lookup copies for that origin.
+- The selected folder must contain the CSV paths referenced across all forms. Missing, duplicate or zero-byte required files are rejected. Unrelated files are ignored.
+- After editing an original CSV, select its folder again to refresh the loaded and remembered copies.
+- To forget one website, unlock its configuration and untick **Remember Config**. Your original files remain unchanged.
 
-## Master Password and Recovery
+## Master password and recovery
 
 ### Locking and unlocking
 
-Once unlocked, remembered settings remain accessible during the Firefox
-session. Closing the WebFormFiller tab alone does not lock storage.
-After restarting Firefox, enter your password again to access saved settings.
+Closing the application tab leaves the Firefox session unlocked. After restarting Firefox, enter your master password again to access remembered settings.
 
-**Lock** clears the session key and loaded forms across open WebFormFiller
-tabs. Finish any unsaved data entry before locking. Click **Unlock** to
-restore a remembered configuration.
+**Lock** is available while storage is unlocked, even when **Remember Config** is unticked.
+
+Confirming the warning clears the session key and loaded forms across open WebFormFiller tabs. **Unsaved entries will be lost.**
+
+Click **Unlock** to restore a remembered configuration. Reload manual files as needed.
 
 ### Keeping your recovery key
 
-You do not need to memorise the key. **Save as TXT** downloads a plain-text
-file named `WebFormFiller-Recovery-Key.txt`. **Copy key** puts the key on
-the clipboard so you can paste it into a password manager.
+The key is shown only when issued. WebFormFiller cannot display it again later.
 
-**Keep the key private.** Anyone with the key and access to your encrypted
-settings can reset the password and read the saved data. Keep the key
-outside the project folder and away from shared or public files.
+- **Copy key** puts the key on the clipboard. Paste it into a password manager, verify the complete key and clear the clipboard.
+- **Save as TXT** starts a download of `WebFormFiller-Recovery-Key.txt`. The file is **unencrypted**. Check that it was saved and keep it outside the project folder.
+- **I have saved my key** becomes available after copying the key or starting a download. WebFormFiller cannot verify that the download finished.
 
-The key is displayed when issued. WebFormFiller cannot show it again later.
-Keep your original JSON and CSV files too. A recovery key cannot restore
-deleted data or recreate a lost Firefox profile.
+Anyone with the recovery key and access to the encrypted settings can reset the password and read the data.
 
-If you used an earlier test build without recovery keys, unlock it with
-your existing password after updating. Save the recovery key when prompted.
+Keep the original JSON and CSV files too. A recovery key cannot restore deleted data or a lost Firefox profile.
 
-### Changing your master password
+If upgrading from a test build without recovery keys, unlock with the existing password and save the key when prompted.
 
-1. Unlock remembered settings and click **Manage Password**.
-2. Enter the current master password.
-3. Enter and confirm a new password of at least 12 characters.
-4. Click **Change password**.
+### Changing your password or replacing a key
 
-Your saved configurations, CSV lookups and existing recovery key remain valid.
+Unlock storage and click **Manage Password**.
 
-### Replacing a lost recovery key
+- **Change password** requires your current password and a new password of at least 12 characters, entered twice. Saved data and the existing recovery key remain valid.
+- **Replace recovery key** requires your current password. Click **Replace key** and save the new key. The previous key stops working immediately.
 
-1. Unlock settings and click **Manage Password**.
-2. Select **Replace recovery key** and enter your current master password.
-3. Click **Replace key**.
-4. Save the new key and click **I have saved my key**.
+### Forgotten password
 
-The previous recovery key stops working immediately.
+**With a recovery key**
 
-### Forgotten password with a recovery key
+1. Click **Forgot password?** and select **Use recovery key**.
+2. Paste your key and enter and confirm a new master password of at least 12 characters.
+3. Click **Recover** and save the replacement key.
 
-1. In the unlock dialogue, click **Forgot password?**.
-2. Select **Use recovery key**.
-3. Paste the key from your saved file or password manager.
-4. Enter and confirm a new master password of at least 12 characters.
-5. Click **Recover**.
-6. Save the replacement key and click **I have saved my key**.
+Recovery preserves saved configurations and lookups. The old recovery key stops working.
 
-Recovery preserves your saved configurations and lookups. It replaces
-your password and invalidates the old recovery key.
+**Without a recovery key**
 
-### Forgotten password without a recovery key
+**Reset permanently deletes remembered settings for every website in this Firefox profile**, including encrypted JSON and CSV copies and password settings. Original files remain untouched.
 
-**Reset permanently deletes remembered configurations and saved CSV copies
-for every website in this Firefox profile.** It also removes the master
-password settings. Your original files remain untouched.
+1. Click **Forgot password?** and select **Reset without key**.
+2. Type `RESET` and click **Delete all saved settings**.
+3. After the application reloads, import the original files and tick **Remember Config** to start again.
 
-1. In the unlock dialogue, select **Forgot password?**.
-2. Select **Reset without key**.
-3. Type `RESET` in uppercase.
-4. Click **Delete all saved settings**.
-
-After the application reloads, import your original files and tick
-**Remember Config** to create a new password and recovery key.
-
-## Encryption
+## Encryption and privacy
 
 WebFormFiller uses the browser's Web Crypto API.
 
@@ -197,34 +182,41 @@ WebFormFiller uses the browser's Web Crypto API.
 | Persistent storage | Firefox `storage.local` |
 | Unlocked session | Firefox `storage.session` |
 
-The master password and recovery key independently protect the same data
-encryption key. Changing the password does not require rewriting each
-saved configuration.
+The password and recovery key independently protect the same data encryption key.
 
-WebFormFiller encrypts remembered JSON, filenames and referenced CSV contents.
-Website origins remain visible so the extension can locate saved entries
-before unlocking. The extension does not save the master password or a
-readable recovery key in its storage. The unlocked data key is held in
-browser session storage.
+Remembered JSON, filenames and CSV contents are encrypted. Website origins remain visible so the extension can find entries before unlocking.
 
-## Configuration Guide
+The extension stores the unlocked data key in session storage. It does not retain the master password or a readable recovery key in extension storage.
 
-See the [Configuration Guide](CONFIGURATION.md) for field types, defaults,
-constants, CSS selectors, mapping groups, CSV lookups and workflow examples.
-You can update configurations and datasets without rebuilding the extension.
+Configuration and lookup processing takes place locally. Theme preferences are stored locally.
 
-## Testing the Extension
+WebFormFiller keeps no history of entered form values and includes no analytics or telemetry.
+
+**Config Help** opens a public GitHub document.
+
+**Websites can read populated fields before submission.** Use trusted configurations only on websites you are authorised to access.
+
+## Permissions
+
+| Permission | Purpose |
+|---|---|
+| `activeTab` | Temporary access to the selected tab |
+| `scripting` | Execute configured website interactions |
+| `tabs` | Identify, open and manage tabs |
+| `storage` | Store configurations and manage sessions |
+| Optional HTTP/HTTPS host access | Request access to configured websites |
+
+## Testing the extension
 
 ### Temporary installation
 
 1. Download and extract the repository using **Code → Download ZIP**.
 2. Open `about:debugging` in Firefox and select **This Firefox**.
-3. Click **Load Temporary Add-on…**.
-4. Select the project's `manifest.json` or an unsigned ZIP from `dist/`.
+3. Click **Load Temporary Add-on…** and select the project's `manifest.json` or an unsigned ZIP from `dist/`.
 
-Temporary add-ons are removed when Firefox restarts. After editing source
-files, close the application tab, click **Reload** beside the extension
-and launch it again. Use **F12 → Console** or **Inspect** for troubleshooting.
+Temporary add-ons are removed when Firefox restarts. After editing source files, close the application tab, click **Reload** beside the extension and launch it again.
+
+Use **F12 → Console** or **Inspect** for troubleshooting.
 
 ### Supplied examples
 
@@ -233,60 +225,52 @@ and launch it again. Use **F12 → Console** or **Inspect** for troubleshooting.
 3. Grant website access if requested and select the `lookups-sample/` folder.
 4. Select **Customer Details** and enter sample data.
 5. Type `123 Riccarton Road` into **Street Address** and choose a suggestion.
-6. Verify the suburb, city and postcode, then click **Fill Form**.
-7. Review the website fields and return to WebFormFiller to test **Clear**.
+6. Verify the suburb, city and postcode. Click **Fill Form** and review the website fields.
+7. Return to WebFormFiller to test **Clear** and **Open New Tab**.
 
-The sample workflow does not submit the website form.
+The sample **Fill Form** workflow does not submit the website form.
 
-To test without CSV lookups, load `config-sample/RoboFormNoLookupConfig.json`.
-The lookup folder control should disappear. Both examples share the same
-website origin and therefore the same remembered entry.
+Reload the same JSON to check that the lookup remains available.
+
+Load `config-sample/RoboFormNoLookupConfig.json` to check that **Lookup Folder** disappears.
+
+Both examples share one remembered entry, so switching samples can replace the saved configuration.
 
 ### Password and recovery tests
 
-Use a separate Firefox test profile with sample data.
+Use a separate Firefox test profile with disposable sample data.
 
 1. Remember a sample configuration and save the recovery key.
 2. Reopen WebFormFiller from the same website and check automatic restoration.
-3. Change the password, lock storage and verify the new password works.
-4. Recover access with the original recovery key and save its replacement.
-5. Verify that the sample configuration and lookups still work.
-6. Test **Reset without key** only in a profile containing disposable data.
+3. Change the password, lock storage and verify that the new password works.
+4. Recover access with the original key and save its replacement.
+5. Verify that the configuration and lookups still work.
+6. Test **Reset without key** last. It deletes all remembered entries in the profile.
 
-## Building the Add-on
+## Building the add-on
 
-Run the build utility from the project root using Python 3.
+Run the appropriate command from the project root.
 
-### Windows
+| Platform | Command |
+|---|---|
+| Windows | `python PythonFiles/Build-Addon.py` |
+| Linux | `python3 PythonFiles/Build-Addon.py` |
 
-```powershell
-python PythonFiles/Build-Addon.py
-```
+The builder reads the version from `manifest.json` and creates `dist/WebFormFiller-<version>.zip`.
 
-### Linux
+Building the same version again overwrites its unsigned package.
 
-```bash
-python3 PythonFiles/Build-Addon.py
-```
-
-The builder reads the version from `manifest.json` and creates
-`dist/WebFormFiller-<version>.zip`. The unsigned package can be tested
-temporarily or submitted to Mozilla for signing.
-
-### Build Privacy
+### Build privacy
 
 The builder does not read your Firefox profile or extension storage.
-Remembering configurations during testing does not add them to the ZIP.
 
-It includes the manifest, HTML, README, licence and every file under
-`css/`, `extension/`, `js/`, `images/favicon/optimized/` and
-`images/icons/optimized/`. Sample folders, original images, Python utilities
-and the configuration guide are excluded.
+It includes `manifest.json`, `index.html`, `README.md`, `LICENSE` and every file under `css/`, `extension/`, `js/`, `images/favicon/optimized/` and `images/icons/optimized/`.
 
-Keep recovery key files, private configurations and customer records outside
-the repository. Review the printed file list before publishing.
+Keep recovery keys, private configurations and customer records outside the repository.
 
-## Signing Your Own Extension
+Review the printed file list before publishing.
+
+### Signing your own extension
 
 1. For an independent copy, set a unique `browser_specific_settings.gecko.id` in `manifest.json`.
 2. Build the ZIP and sign in to the [Mozilla Add-on Developer Hub](https://addons.mozilla.org/developers/).
@@ -294,10 +278,9 @@ the repository. Review the printed file list before publishing.
 4. Upload the ZIP, complete the review requirements and download the signed `.xpi` when available.
 5. Install it through `about:addons`.
 
-For updates, retain the extension ID, increment the manifest version,
-rebuild and submit the new version.
+For updates, retain the extension ID, increment the manifest version, rebuild and submit the new version.
 
-## Project Structure
+## Project structure
 
 | Path | Contents |
 |---|---|
@@ -311,25 +294,6 @@ rebuild and submit the new version.
 | `PythonFiles/` | Build and image optimisation utilities |
 | `dist/` | Unsigned extension packages |
 
-## Privacy and Permissions
-
-| Permission | Purpose |
-|---|---|
-| `activeTab` | Temporary access to the selected browser tab |
-| `scripting` | Execute configured website interactions |
-| `tabs` | Identify, open and manage website tabs |
-| `storage` | Store encrypted configurations and manage browser sessions |
-| Optional HTTP/HTTPS host access | Request access to configured websites |
-
-Configuration and lookup processing takes place locally. Theme preferences
-are stored locally. The extension keeps no history of entered form values
-and includes no analytics or telemetry. **Config Help** opens a public
-GitHub document.
-
-Websites can read populated fields before submission. Other configured
-workflows can explicitly click submission buttons. Review workflows and
-use only trusted configurations on websites you are authorised to access.
-
 ## Limitations
 
 - Website changes may require updated CSS selectors.
@@ -337,14 +301,13 @@ use only trusted configurations on websites you are authorised to access.
 - Searchable dropdowns require compatible input, option and selected-value selectors.
 - Embedded iframe and shadow DOM fields are unsupported.
 - Multi-page workflows must stay within the configured origin and match authorised pages.
-- Forgotten passwords cannot be retrieved. Preserving locked data requires a valid recovery key.
-- A reset cannot be undone through WebFormFiller.
 
 ## Development
 
-WebFormFiller uses HTML, CSS, JavaScript modules, WebExtensions Manifest V3,
-Web Crypto, JSON and CSV. It requires no external JavaScript libraries.
-The optional build utility uses Python 3 without additional packages.
+WebFormFiller uses HTML, CSS, JavaScript modules, WebExtensions Manifest V3, Web Crypto, JSON and CSV.
+
+It requires no external JavaScript libraries. The build utility uses Python 3 without additional packages.
+
 Only the image optimisation utility requires Pillow.
 
 ## Lookup Data Attribution

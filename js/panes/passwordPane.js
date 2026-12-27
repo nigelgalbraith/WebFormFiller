@@ -27,9 +27,12 @@ function saveKey(key) {
   link.href = url;
   link.download = "WebFormFiller-Recovery-Key.txt";
   document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  try {
+    link.click();
+  } finally {
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
 }
 
 
@@ -71,6 +74,7 @@ function showPasswordDialog(initial) {
       if (action) node.onclick = action;
       buttons.push(node);
       actions.append(node);
+      return node;
     }
     function field(id, caption, type = "password", autocomplete = "off") {
       const row = el("div", "form-row");
@@ -106,25 +110,42 @@ function showPasswordDialog(initial) {
       status.textContent = "";
       if (mode === "key") {
         title.textContent = "Save your recovery key";
-        help.textContent = "Anyone with this key can reset your password and access your data. Store it privately, outside the project folder. This key is shown only once.";
-        const output = field(
-          "saved-key",
-          "Recovery key",
-          "text"
-        );
+        help.textContent = "This key is shown only once. Anyone with it can access your remembered data. Save it privately outside the extension folder. The TXT file is unencrypted.";
+        const output = field("saved-key", "Recovery key", "text");
         output.readOnly = true;
         output.value = key;
+        function allowConfirmation(message) {
+          status.textContent = message;
+          done.disabled = false;
+        }
+        output.addEventListener("copy", event => {
+          if (event.isTrusted && output.selectionStart === 0 &&
+              output.selectionEnd === output.value.length) {
+            allowConfirmation("Check the pasted key in a private location, then clear the clipboard.");
+          }
+        });
         button("Copy key", async () => {
           try {
             await navigator.clipboard.writeText(output.value);
-            status.textContent = "Copied to clipboard.";
+            allowConfirmation("Copied. Save the key privately, then clear the clipboard.");
           } catch {
+            output.focus();
             output.select();
-            status.textContent = "Press Ctrl+C to copy the selected key.";
+            status.textContent = "Press Ctrl+C to copy the full key or use Save as TXT.";
           }
         });
-        button("Save as TXT", () => saveKey(output.value));
-        button("I have saved my key", () => finish(true));
+        button("Save as TXT", () => {
+          try {
+            saveKey(output.value);
+            allowConfirmation("Check that the TXT file was saved before confirming.");
+          } catch {
+            status.textContent = "Could not start the download. Try Copy key.";
+          }
+        });
+        const done = button("I have saved my key", () => {
+          if (!done.disabled) finish(true);
+        });
+        done.disabled = true;
       } else if (mode === "forgot") {
         title.textContent = "Forgot master password?";
         help.textContent = "Use your recovery key to keep saved data. Without it, you can delete all remembered settings and start again.";
@@ -257,6 +278,7 @@ function showPasswordDialog(initial) {
             return;
         }
         if (key) {
+          setBusy(false);
           render("key", key);
         } else {
           finish(true);
@@ -266,7 +288,7 @@ function showPasswordDialog(initial) {
         status.textContent = error.message ||
           "Unable to complete the operation.";
       } finally {
-        setBusy(false);
+        if (busy) setBusy(false);
         if (dialog.open) {
           Object.values(fields)[0]?.focus();
         }

@@ -11,6 +11,8 @@ import {
   getWebsiteConfig,
   getConfigurationName,
   getForms,
+  getLookupFile,
+  getLookupSettings,
   loadLookupFiles,
   hasLookupFiles
 } from "../core/configManager.js";
@@ -126,23 +128,28 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
   let unlocked = false;
   let saved = false;
   let restored = false;
+  let pendingLookup = false;
   let restoreUrl = null;
   let version = 0;
   let refreshId = 0;
 
   // CONTROLS
+  /** Checks for lookup fields across all forms */
+  function needsLookups() {
+    return hasWebsiteConfig() && getForms().some(
+      form => form.sections.some(
+        section => section.fields.some(field => field.type === "lookup")
+      )
+    );
+  }
+
+
   /** Updates control availability and lookup visibility */
   function controls() {
     const disabled = busy || !!state.get("workflowRunning");
     const ready = hasWebsiteConfig();
     const connected = Number.isInteger(state.get("tabId"));
-    const lookup = ready && getForms().some(
-      form => form.sections.some(
-        section => section.fields.some(
-          field => field.type === "lookup"
-        )
-      )
-    );
+    const lookup = needsLookups();
     json.input.disabled = json.pick.disabled = disabled;
     csv.node.hidden = !lookup;
     csv.input.disabled = csv.pick.disabled = disabled || !lookup;
@@ -151,7 +158,7 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
     remember.disabled = disabled || !ready;
     manage.disabled = disabled || !unlocked;
     lock.hidden = locked;
-    lock.disabled = disabled || !saved || !unlocked;
+    lock.disabled = disabled || !unlocked;
     retry.hidden = !locked;
     retry.disabled = disabled || !locked;
     note.textContent = locked
@@ -163,6 +170,9 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
           : restored
             ? "Restored from encrypted storage"
             : "Saved to encrypted storage";
+    if (pendingLookup) {
+      note.textContent = "Select a lookup folder to update the saved configuration.";
+    }
     select.disabled = disabled || !connected || !ready;
     connect.hidden = !ready || connected;
     connect.disabled = disabled;
@@ -322,16 +332,33 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
       await removeWebsiteSettings(url);
     }
     if (!active()) return;
+    pendingLookup = false;
     saved = enable;
     restored = false;
   }
 
 
+  /** Collects the active CSV files before replacing a configuration */
+  function currentLookups() {
+    const files = new Set();
+    for (const form of getForms()) {
+      for (const section of form.sections) {
+        for (const field of section.fields) {
+          if (field.type !== "lookup") continue;
+          files.add(getLookupFile(getLookupSettings(field).source));
+        }
+      }
+    }
+    return Array.from(files);
+  }
+
+
   /** Loads a manually selected or automatically restored configuration */
   async function load(active, file, files = [], automatic = false) {
-    const previous = saved &&
-      hasWebsiteConfig() &&
-      new URL(getWebsiteConfig().url).origin;
+    const previous = !automatic && hasWebsiteConfig()
+      ? new URL(getWebsiteConfig().url).origin
+      : null;
+    const existing = previous && hasLookupFiles() ? currentLookups() : [];
     await send({
       type: "target:disconnect"
     });
@@ -342,11 +369,25 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
       clearWebsiteConfig();
       return;
     }
+    const sameSite = previous === new URL(config.url).origin;
+    const rememberSite = sameSite && saved;
+    let count = files.length;
+    if (sameSite && existing.length) {
+      try {
+        count = loadLookupFiles(existing);
+      } catch (error) {
+        events.emit("status:changed", {
+          message: error.message + " Select the lookup folder again.",
+          type: "warning"
+        });
+      }
+    }
     restoreUrl = null;
-    saved = automatic;
+    pendingLookup = rememberSite && !count && needsLookups();
+    saved = automatic || pendingLookup;
     restored = automatic;
-    render(files.length);
-    if (!automatic && previous === new URL(config.url).origin) {
+    render(count);
+    if (rememberSite && !pendingLookup) {
       await persist(active, true);
     }
     if (active()) {
@@ -406,7 +447,7 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
     if (!reset && saved && hasWebsiteConfig()) {
       restoreUrl = getWebsiteConfig().url;
     }
-    unlocked = saved = restored = false;
+    unlocked = saved = restored = pendingLookup = false;
     json.input.value = csv.input.value = "";
     clearWebsiteConfig();
     state.set("targetTab", null);
@@ -494,6 +535,9 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
 
   /** Locks encrypted settings for the browser session */
   lock.onclick = () => run(async active => {
+    if (!window.confirm(
+      "Lock all Web Form Filler tabs? Unsaved form entries will be cleared."
+    )) return;
     await lockStorage();
     if (active()) clearLocked();
   });
