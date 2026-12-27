@@ -1,7 +1,7 @@
 {
     "manifest_version": 3,
     "name": "Web Form Filler",
-    "version": "1.0.10",
+    "version": "1.1.0",
     "description": "A lightweight browser extension for filling web forms using JSON configurations, CSV lookups and custom workflows.",
     "icons": {
         "16": "images/favicon/optimized/favicon-16x16.png",
@@ -30,6 +30,7 @@
     },
     "background": {
         "scripts": [
+            "js/core/constants.js",
             "extension/background.js"
         ]
     },

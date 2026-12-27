@@ -1,7 +1,14 @@
+// IMPORTS
+import "./constants.js";
+
+// CONSTANTS
+const { ERROR_MESSAGES } = globalThis.WebFormFillerConstants;
+
+
 // BUILD
 /** Normalizes and validates an event name */
 function ensureEventName(eventName) {
-  if (!eventName) throw new Error("eventBus: missing eventName");
+  if (!eventName) throw new Error(ERROR_MESSAGES.MISSING_EVENT_NAME);
   return String(eventName);
 }
 
@@ -9,9 +16,11 @@ function ensureEventName(eventName) {
 /** Creates an event bus with subscribe, emit, and clear helpers */
 export function createEventBus() {
   const listeners = Object.create(null);
+
+
   function on(eventName, handler) {
     const name = ensureEventName(eventName);
-    if (typeof handler !== "function") throw new Error("eventBus.on: handler must be a function");
+    if (typeof handler !== "function") throw new Error(ERROR_MESSAGES.INVALID_EVENT_HANDLER);
     (listeners[name] || (listeners[name] = [])).push(handler);
     return function off() {
       const list = listeners[name];
@@ -20,6 +29,8 @@ export function createEventBus() {
       if (idx >= 0) list.splice(idx, 1);
     };
   }
+
+
   function emit(eventName, detail) {
     const name = ensureEventName(eventName);
     const list = listeners[name];
@@ -32,6 +43,8 @@ export function createEventBus() {
       } catch (_e) {}
     });
   }
+
+
   function clear(eventName) {
     if (typeof eventName === "undefined") {
       Object.keys(listeners).forEach((key) => {

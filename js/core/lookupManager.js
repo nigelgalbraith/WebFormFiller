@@ -1,13 +1,21 @@
 // IMPORTS
+import "./constants.js";
 import { el, clearHost } from "./helpers.js";
 import { getLookupFile, readLookupFile } from "./configManager.js";
 
 // CONSTANTS
-const LEADING_NUMBER_PATTERN = /^\s*(\d+[a-z]?(?:[/-]\d+[a-z]?)*)\s+/i;
+const {
+  CSS_CLASSES,
+  ERROR_MESSAGES,
+  LOOKUPS,
+  LOOKUP_KEYS,
+  PARSING
+} = globalThis.WebFormFillerConstants;
 
 // STATE
 const lookupCache = new Map();
 let activeLookup = null;
+
 
 // CSV PARSING
 /** Parses CSV content including quoted values and embedded commas */
@@ -16,7 +24,7 @@ function parseCsv(content) {
   let row = [];
   let value = "";
   let quoted = false;
-  content = content.replace(/^\uFEFF/, "");
+  content = content.replace(PARSING.BYTE_ORDER_MARK, "");
   for (let index = 0; index < content.length; index++) {
     const character = content[index];
     const nextCharacter = content[index + 1];
@@ -40,22 +48,22 @@ function parseCsv(content) {
       value += character;
     }
   }
-  if (quoted) throw new Error("Unclosed quotation mark in CSV file.");
+  if (quoted) throw new Error(ERROR_MESSAGES.UNCLOSED_QUOTATION_MARK_IN_CSV_FILE);
   row.push(value.trim());
   if (row.some((item) => item !== "")) rows.push(row);
-  if (rows.length === 0) throw new Error("CSV file is empty.");
+  if (rows.length === 0) throw new Error(ERROR_MESSAGES.CSV_FILE_IS_EMPTY);
   const headers = rows.shift();
   if (headers.some((header) => header === "")) {
-    throw new Error("CSV contains an empty column heading.");
+    throw new Error(ERROR_MESSAGES.CSV_CONTAINS_AN_EMPTY_COLUMN_HEADING);
   }
   if (new Set(headers).size !== headers.length) {
-    throw new Error("CSV contains duplicate column headings.");
+    throw new Error(ERROR_MESSAGES.CSV_CONTAINS_DUPLICATE_COLUMN_HEADINGS);
   }
   const records = [];
   for (let index = 0; index < rows.length; index++) {
     const values = rows[index];
     if (values.length !== headers.length) {
-      throw new Error(`Invalid CSV column count in record ${index + 1}.`);
+      throw new Error(ERROR_MESSAGES.INVALID_CSV_COLUMN_COUNT_IN_RECORD(index + 1));
     }
     const record = Object.create(null);
     for (let column = 0; column < headers.length; column++) {
@@ -80,7 +88,7 @@ async function loadCsvFile(filePath) {
     return await request;
   } catch (error) {
     lookupCache.delete(file);
-    throw new Error(`Failed to load ${filePath}: ${error.message}`);
+    throw new Error(ERROR_MESSAGES.FAILED_TO_LOAD(filePath, error.message));
   }
 }
 
@@ -89,35 +97,35 @@ async function loadCsvFile(filePath) {
 /** Validates lookup settings and referenced CSV columns */
 function validateSettings(settings, records) {
   if (!Array.isArray(settings.search_fields) || !settings.search_fields.length) {
-    throw new Error(`Missing search fields for ${settings.id}.`);
+    throw new Error(ERROR_MESSAGES.MISSING_SEARCH_FIELDS_FOR(settings.id));
   }
   if (!settings.display) {
-    throw new Error(`Missing display format for ${settings.id}.`);
+    throw new Error(ERROR_MESSAGES.MISSING_DISPLAY_FORMAT_FOR(settings.id));
   }
   if (!settings.populate || typeof settings.populate !== "object") {
-    throw new Error(`Missing population mappings for ${settings.id}.`);
+    throw new Error(ERROR_MESSAGES.MISSING_POPULATION_MAPPINGS_FOR(settings.id));
   }
   if (!Number.isInteger(settings.minimum_characters) || settings.minimum_characters < 1) {
-    throw new Error(`Invalid minimum characters for ${settings.id}.`);
+    throw new Error(ERROR_MESSAGES.INVALID_MINIMUM_CHARACTERS_FOR(settings.id));
   }
   if (!Number.isInteger(settings.maximum_results) || settings.maximum_results < 1) {
-    throw new Error(`Invalid maximum results for ${settings.id}.`);
+    throw new Error(ERROR_MESSAGES.INVALID_MAXIMUM_RESULTS_FOR(settings.id));
   }
   if (!records.length) {
-    throw new Error(`No lookup records found in ${settings.source}.`);
+    throw new Error(ERROR_MESSAGES.NO_LOOKUP_RECORDS_FOUND_IN(settings.source));
   }
   const columns = Object.keys(records[0]);
   const requiredColumns = new Set([
     ...settings.search_fields,
     ...Object.keys(settings.populate)
   ]);
-  const references = settings.display.matchAll(/\{([^{}]+)\}/g);
+  const references = settings.display.matchAll(PARSING.PLACEHOLDER);
   for (const reference of references) {
     requiredColumns.add(reference[1]);
   }
   for (const column of requiredColumns) {
     if (!columns.includes(column)) {
-      throw new Error(`CSV column '${column}' not found in ${settings.source}.`);
+      throw new Error(ERROR_MESSAGES.CSV_COLUMN_NOT_FOUND(column, settings.source));
     }
   }
 }
@@ -136,7 +144,7 @@ function prepareSearch(value, settings) {
   let searchText = value.trimStart();
   let leadingNumber = "";
   if (settings.ignore_leading_number) {
-    const match = searchText.match(LEADING_NUMBER_PATTERN);
+    const match = searchText.match(LOOKUPS.LEADING_NUMBER_PATTERN);
     if (match) {
       leadingNumber = match[1];
       searchText = searchText.slice(match[0].length);
@@ -178,7 +186,7 @@ function searchRecords(records, searchText, settings) {
 
 /** Replaces display placeholders with CSV column values */
 function formatDisplay(record, template) {
-  return template.replace(/\{([^{}]+)\}/g, function (match, column) {
+  return template.replace(PARSING.PLACEHOLDER, function (match, column) {
     return record[column] ?? "";
   });
 }
@@ -209,7 +217,7 @@ function highlightSuggestion(index) {
   activeLookup.selectedIndex = index;
   for (let position = 0; position < options.length; position++) {
     const selected = position === index;
-    options[position].classList.toggle("active", selected);
+    options[position].classList.toggle(CSS_CLASSES.ACTIVE_LOOKUP, selected);
     options[position].setAttribute("aria-selected", String(selected));
   }
   const selectedOption = options[index];
@@ -249,7 +257,7 @@ function showSuggestions(lookup) {
   activeLookup.selectedIndex = -1;
   const fragment = document.createDocumentFragment();
   lookup.results.forEach(function (record, index) {
-    const option = el("li", "lookup-option", formatDisplay(record, lookup.settings.display));
+    const option = el("li", CSS_CLASSES.LOOKUP_OPTION, formatDisplay(record, lookup.settings.display));
     option.id = `${lookup.input.id}-option-${index}`;
     option.setAttribute("role", "option");
     option.setAttribute("aria-selected", "false");
@@ -275,15 +283,15 @@ function showSuggestions(lookup) {
 function handleKeyDown(event, input) {
   if (!activeLookup || activeLookup.input !== input) return;
   switch (event.key) {
-    case "ArrowDown":
+    case LOOKUP_KEYS.NEXT:
       event.preventDefault();
       highlightSuggestion(activeLookup.selectedIndex + 1);
       break;
-    case "ArrowUp":
+    case LOOKUP_KEYS.PREVIOUS:
       event.preventDefault();
       highlightSuggestion(activeLookup.selectedIndex - 1);
       break;
-    case "Enter":
+    case LOOKUP_KEYS.SELECT:
       event.preventDefault();
       if (activeLookup.selectedIndex >= 0) {
         selectSuggestion(activeLookup.selectedIndex);
@@ -291,11 +299,11 @@ function handleKeyDown(event, input) {
         closeSuggestions();
       }
       break;
-    case "Escape":
+    case LOOKUP_KEYS.CLOSE:
       event.preventDefault();
       closeSuggestions();
       break;
-    case "Tab":
+    case LOOKUP_KEYS.LEAVE:
       closeSuggestions();
       break;
   }
@@ -306,11 +314,11 @@ function handleKeyDown(event, input) {
 /** Attaches autocomplete functionality to a configured input field */
 export async function attachLookup(input, settings, setFieldValue) {
   if (!settings.source) {
-    throw new Error(`Missing lookup source for ${settings.id}.`);
+    throw new Error(ERROR_MESSAGES.MISSING_LOOKUP_SOURCE_FOR(settings.id));
   }
   const records = await loadCsvFile(settings.source);
   validateSettings(settings, records);
-  const suggestions = el("ul", "lookup-suggestions");
+  const suggestions = el("ul", CSS_CLASSES.LOOKUP_SUGGESTIONS);
   suggestions.id = `${input.id}-suggestions`;
   suggestions.setAttribute("role", "listbox");
   suggestions.hidden = true;
@@ -324,7 +332,7 @@ export async function attachLookup(input, settings, setFieldValue) {
     const search = prepareSearch(input.value, settings);
     const results = searchRecords(records, search.searchText, settings);
     if (settings.allow_free_text === false && input.value.trim()) {
-      input.setCustomValidity("Please select a value from the suggestions.");
+      input.setCustomValidity(ERROR_MESSAGES.PLEASE_SELECT_A_VALUE_FROM_THE_SUGGESTIONS);
     } else {
       input.setCustomValidity("");
     }

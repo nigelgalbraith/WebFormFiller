@@ -1,32 +1,35 @@
 //==================================================
 // WEB FORM FILLER - CONTENT SCRIPT
 //==================================================
-
 (() => {
   "use strict";
-
+  // CONSTANTS
+  const {
+    BROWSER_MESSAGES,
+    BROWSER_SETTINGS,
+    ERROR_MESSAGES,
+    FIELD_SETTINGS,
+    TIMEOUTS,
+    WORKFLOW_ACTIONS
+  } = globalThis.WebFormFillerConstants;
+  const {
+    isVisible,
+    isSupportedField,
+    validateField,
+    findElements,
+    findElement,
+    getFieldValue,
+    resolveSelectValue,
+    setNativeValue,
+    dispatchFieldEvents,
+    setFieldValue,
+    prepareInstructions
+  } = globalThis.WebFormFillerWebsiteFields;
   // STATE
   const EXTENSION = globalThis.browser || globalThis.chrome;
-  const SCRIPT_KEY = "__webFormFillerContentLoaded";
-  const POPULATION_SETTLE_TIME = 0;
-  const POLL_INTERVAL = 150;
-
-  const INPUT_TYPES = new Set([
-    "text",
-    "email",
-    "tel",
-    "number",
-    "date",
-    "time",
-    "url",
-    "search",
-    "checkbox",
-    "radio"
-  ]);
-
   // INITIALISATION GUARD
   /** Prevents duplicate message listeners during repeated injection */
-  if (globalThis[SCRIPT_KEY]) return;
+  if (globalThis[BROWSER_SETTINGS.CONTENT_SCRIPT_KEY]) return;
 
 
   // VALIDATION
@@ -36,275 +39,62 @@
     const expected = new URL(expectedUrl);
     const configured = new URL(configuredUrl);
     if (current.href !== expected.href) {
-      throw new Error("The target page has changed.");
+      throw new Error(ERROR_MESSAGES.THE_TARGET_PAGE_HAS_CHANGED);
     }
     if (current.origin !== configured.origin) {
-      throw new Error("The target website does not match the configuration.");
+      throw new Error(ERROR_MESSAGES.THE_TARGET_WEBSITE_DOES_NOT_MATCH_THE_CONFIGURATION);
     }
-  }
-
-
-  /** Checks whether an element is visible on the page */
-  function isVisible(element) {
-    if (!element || !element.isConnected) return false;
-    const style = window.getComputedStyle(element);
-    return style.display !== "none" &&
-      style.visibility !== "hidden" &&
-      style.visibility !== "collapse" &&
-      style.opacity !== "0" &&
-      element.getClientRects().length > 0;
-  }
-
-
-  /** Checks whether an element supports field population */
-  function isSupportedField(element) {
-    if (element instanceof HTMLInputElement) {
-      return INPUT_TYPES.has(element.type);
-    }
-    if (element instanceof HTMLTextAreaElement) return true;
-    if (element instanceof HTMLSelectElement) return !element.multiple;
-    return false;
-  }
-
-
-  /** Checks that a field is available for editing */
-  function validateField(element, selector) {
-    if (!isSupportedField(element)) {
-      throw new Error(`Unsupported field type: ${selector}`);
-    }
-    if (!isVisible(element)) {
-      throw new Error(`Field is not visible: ${selector}`);
-    }
-    if (element.matches(":disabled")) {
-      throw new Error(`Field is disabled: ${selector}`);
-    }
-    if (element.readOnly) {
-      throw new Error(`Field is read-only: ${selector}`);
-    }
-  }
-
-
-  // ELEMENT SELECTION
-  /** Retrieves all elements matching a CSS selector */
-  function findElements(selector) {
-    if (typeof selector !== "string" || !selector.trim()) {
-      throw new Error("Missing CSS selector.");
-    }
-    try {
-      return Array.from(document.querySelectorAll(selector));
-    } catch {
-      throw new Error(`Invalid CSS selector: ${selector}`);
-    }
-  }
-
-
-  /** Retrieves a single matching HTML element */
-  function findElement(selector) {
-    const elements = findElements(selector);
-    if (!elements.length) {
-      throw new Error(`Element not found: ${selector}`);
-    }
-    if (elements.length > 1) {
-      throw new Error(`Multiple elements found: ${selector}`);
-    }
-    return elements[0];
-  }
-
-
-  // FIELD VALUES
-  /** Retrieves the current value of a supported field */
-  function getFieldValue(element) {
-    if (element instanceof HTMLInputElement &&
-        ["checkbox", "radio"].includes(element.type)) {
-      return element.checked;
-    }
-    return element.value;
-  }
-
-
-  /** Determines whether a field already contains a value */
-  function hasExistingValue(element) {
-    const value = getFieldValue(element);
-    if (typeof value === "boolean") return value;
-    return String(value ?? "").trim() !== "";
-  }
-
-
-  /** Converts a configured value into a boolean */
-  function resolveBoolean(value) {
-    if (typeof value === "boolean") return value;
-    const normalised = String(value).trim().toLowerCase();
-    if (["true", "yes", "1", "on"].includes(normalised)) return true;
-    if (["false", "no", "0", "off"].includes(normalised)) return false;
-    throw new Error("Invalid checkbox or radio button value.");
-  }
-
-
-  /** Resolves a dropdown option using its value or displayed text */
-  function resolveSelectValue(element, value) {
-    const requested = String(value);
-    const options = Array.from(element.options);
-    const matches = options.filter(function (option) {
-      return !option.matches(":disabled") &&
-        (option.value === requested || option.text.trim() === requested);
-    });
-    if (!matches.length) {
-      throw new Error("Requested dropdown option was not found.");
-    }
-    if (matches.length > 1) {
-      throw new Error("Multiple dropdown options match the requested value.");
-    }
-    return matches[0].value;
-  }
-
-
-  /** Converts an instruction value to the appropriate control value */
-  function resolveFieldValue(element, value) {
-    if (element instanceof HTMLSelectElement) {
-      return resolveSelectValue(element, value);
-    }
-    if (element instanceof HTMLInputElement &&
-        ["checkbox", "radio"].includes(element.type)) {
-      return resolveBoolean(value);
-    }
-    return String(value ?? "");
   }
 
 
   // FIELD POPULATION
-  /** Applies a value using the browser's native property setter */
-  function setNativeValue(element, property, value) {
-    const prototype = Object.getPrototypeOf(element);
-    const descriptor = Object.getOwnPropertyDescriptor(prototype, property);
-    if (!descriptor || typeof descriptor.set !== "function") {
-      throw new Error(`Unable to update field property: ${property}`);
-    }
-    descriptor.set.call(element, value);
-  }
-
-
-  /** Dispatches input events so the website can process changed values */
-  function dispatchFieldEvents(element) {
-    element.dispatchEvent(new Event("input", {
-      bubbles: true,
-      composed: true
-    }));
-    element.dispatchEvent(new Event("change", {
-      bubbles: true
-    }));
-  }
-
-
-/** Updates a supported field and commits its value through browser events */
-function setFieldValue(element, value, selector) {
-  element.focus({ preventScroll: true });
-  try {
-    if (element instanceof HTMLInputElement &&
-        ["checkbox", "radio"].includes(element.type)) {
-      setNativeValue(element, "checked", value);
-    } else {
-      setNativeValue(element, "value", value);
-    }
-    dispatchFieldEvents(element);
-  } finally {
-    element.blur();
-  }
-  const updatedElement = findElement(selector);
-  if (getFieldValue(updatedElement) !== value) {
-    throw new Error(`Website rejected or modified the value: ${selector}`);
-  }
-}
-
-
-  /** Checks all destination fields before modifying the website */
-  function prepareInstructions(instructions) {
-    if (!Array.isArray(instructions) || !instructions.length) {
-      throw new Error("No population instructions supplied.");
-    }
-    const prepared = [];
-    const errors = [];
-    const processedElements = new Set();
-    for (const instruction of instructions) {
+  /** Populates the website and verifies values after processing */
+  async function populateFields(message) {
+    const prepared = prepareInstructions(message.instructions);
+    let populated = 0;
+    let unchanged = 0;
+    for (const item of prepared) {
       try {
-        const selector = instruction.selector;
-        const element = findElement(selector);
-        validateField(element, selector);
-        if (processedElements.has(element)) {
-          throw new Error(`Duplicate destination field: ${selector}`);
+        validateTarget(message.expectedUrl, message.configuredUrl);
+        const element = findElement(item.selector);
+        if (element !== item.element) {
+          throw new Error(ERROR_MESSAGES.DESTINATION_FIELD_CHANGED(item.selector));
         }
-        processedElements.add(element);
-        const value = resolveFieldValue(element, instruction.value);
-        const currentValue = getFieldValue(element);
-        if (currentValue !== value &&
-            instruction.overwrite_existing !== true &&
-            hasExistingValue(element)) {
-          throw new Error(`Field already contains data: ${selector}`);
+        validateField(element, item.selector);
+        if (getFieldValue(element) !== item.currentValue) {
+          throw new Error(ERROR_MESSAGES.FIELD_VALUE_CHANGED_DURING_POPULATION(item.selector));
         }
-        prepared.push({
-          selector,
-          element,
-          value,
-          currentValue,
-          unchanged: currentValue === value
-        });
+        if (item.unchanged) {
+          unchanged++;
+          continue;
+        }
+        setFieldValue(element, item.value, item.selector);
+        populated++;
       } catch (error) {
-        errors.push(error.message);
+        throw new Error(
+          ERROR_MESSAGES.POPULATION_INTERRUPTED(populated, error.message)
+        );
       }
     }
-    if (errors.length) {
-      throw new Error(`No fields populated.\n${errors.join("\n")}`);
-    }
-    return prepared;
-  }
-
-
-/** Populates the website and verifies values after processing */
-async function populateFields(message) {
-  const prepared = prepareInstructions(message.instructions);
-  let populated = 0;
-  let unchanged = 0;
-  for (const item of prepared) {
-    try {
-      validateTarget(message.expectedUrl, message.configuredUrl);
+    await new Promise((resolve) => {
+      setTimeout(resolve, TIMEOUTS.POPULATION_SETTLE_TIME);
+    });
+    validateTarget(message.expectedUrl, message.configuredUrl);
+    for (const item of prepared) {
       const element = findElement(item.selector);
-      if (element !== item.element) {
-        throw new Error(`Destination field changed: ${item.selector}`);
+      if (getFieldValue(element) !== item.value) {
+        throw new Error(
+          ERROR_MESSAGES.WEBSITE_DID_NOT_RETAIN_THE_POPULATED_VALUE(item.selector)
+        );
       }
-      validateField(element, item.selector);
-      if (getFieldValue(element) !== item.currentValue) {
-        throw new Error(`Field value changed during population: ${item.selector}`);
-      }
-      if (item.unchanged) {
-        unchanged++;
-        continue;
-      }
-      setFieldValue(element, item.value, item.selector);
-      populated++;
-    } catch (error) {
-      throw new Error(
-        `${populated} fields confirmed before interruption. ${error.message}`
-      );
     }
+    return {
+      success: true,
+      populated,
+      unchanged,
+      total: prepared.length
+    };
   }
-  await new Promise((resolve) => {
-    setTimeout(resolve, POPULATION_SETTLE_TIME);
-  });
-  validateTarget(message.expectedUrl, message.configuredUrl);
-  for (const item of prepared) {
-    const element = findElement(item.selector);
-    if (getFieldValue(element) !== item.value) {
-      throw new Error(
-        `Website did not retain the populated value: ${item.selector}`
-      );
-    }
-  }
-  return {
-    success: true,
-    populated,
-    unchanged,
-    total: prepared.length
-  };
-}
 
 
   // WORKFLOW ACTIONS
@@ -312,14 +102,14 @@ async function populateFields(message) {
   function clickElement(step) {
     const element = findElement(step.selector);
     if (!isVisible(element)) {
-      throw new Error(`Element is not visible: ${step.selector}`);
+      throw new Error(ERROR_MESSAGES.ELEMENT_IS_NOT_VISIBLE(step.selector));
     }
     if (element.matches(":disabled") ||
         element.getAttribute("aria-disabled") === "true") {
-      throw new Error(`Element is disabled: ${step.selector}`);
+      throw new Error(ERROR_MESSAGES.ELEMENT_IS_DISABLED(step.selector));
     }
     if (typeof element.click !== "function") {
-      throw new Error(`Element does not support clicking: ${step.selector}`);
+      throw new Error(ERROR_MESSAGES.ELEMENT_DOES_NOT_SUPPORT_CLICKING(step.selector));
     }
     element.click();
     return { success: true };
@@ -337,26 +127,26 @@ async function populateFields(message) {
       return { success: true, value };
     }
     if (!(element instanceof HTMLInputElement) ||
-        !["text", "search"].includes(element.type) ||
+        !FIELD_SETTINGS.SEARCHABLE_INPUT_TYPES.includes(element.type) ||
         element.getAttribute("role") !== "combobox") {
-      throw new Error(`Element is not a supported dropdown: ${step.selector}`);
+      throw new Error(ERROR_MESSAGES.ELEMENT_IS_NOT_A_SUPPORTED_DROPDOWN(step.selector));
     }
     if (typeof step.option_selector !== "string" ||
         !step.option_selector.trim()) {
-      throw new Error("Missing dropdown option selector.");
+      throw new Error(ERROR_MESSAGES.MISSING_DROPDOWN_OPTION_SELECTOR);
     }
     if (typeof step.selected_selector !== "string" ||
         !step.selected_selector.trim()) {
-      throw new Error("Missing selected value selector.");
+      throw new Error(ERROR_MESSAGES.MISSING_SELECTED_VALUE_SELECTOR);
     }
     const requested = String(step.value ?? "").trim();
     if (!requested) {
-      throw new Error("Dropdown selection value is missing.");
+      throw new Error(ERROR_MESSAGES.DROPDOWN_SELECTION_VALUE_IS_MISSING);
     }
     const deadline = Date.now() + message.timeout;
     let selected = findElements(step.selected_selector).filter(isVisible);
     if (selected.length > 1) {
-      throw new Error("Multiple selected value elements found.");
+      throw new Error(ERROR_MESSAGES.MULTIPLE_SELECTED_VALUE_ELEMENTS_FOUND);
     }
     if (selected[0]?.textContent.trim() === requested) {
       return { success: true, value: requested };
@@ -371,7 +161,7 @@ async function populateFields(message) {
       if (clicked) {
         selected = findElements(step.selected_selector).filter(isVisible);
         if (selected.length > 1) {
-          throw new Error("Multiple selected value elements found.");
+          throw new Error(ERROR_MESSAGES.MULTIPLE_SELECTED_VALUE_ELEMENTS_FOUND);
         }
         if (selected[0]?.textContent.trim() === requested &&
             input.getAttribute("aria-expanded") !== "true") {
@@ -385,11 +175,11 @@ async function populateFields(message) {
           option.textContent.trim() === requested
         );
         if (options.length > 1) {
-          throw new Error(`Multiple dropdown options match: ${requested}`);
+          throw new Error(ERROR_MESSAGES.MULTIPLE_DROPDOWN_OPTIONS_MATCH(requested));
         }
         if (options.length === 1) {
           if (typeof options[0].click !== "function") {
-            throw new Error("Dropdown option does not support clicking.");
+            throw new Error(ERROR_MESSAGES.DROPDOWN_OPTION_DOES_NOT_SUPPORT_CLICKING);
           }
           options[0].click();
           clicked = true;
@@ -398,30 +188,31 @@ async function populateFields(message) {
       const remaining = deadline - Date.now();
       if (remaining <= 0) {
         throw new Error(clicked
-          ? `Unable to verify selected dropdown value: ${requested}`
-          : `Requested dropdown option was not found: ${requested}`);
+          ? ERROR_MESSAGES.UNABLE_TO_VERIFY_SELECTED_DROPDOWN_VALUE(requested)
+          : ERROR_MESSAGES.REQUESTED_DROPDOWN_OPTION_WAS_NOT_FOUND_PREFIX(requested));
       }
       await new Promise((resolve) => {
-        setTimeout(resolve, Math.min(POLL_INTERVAL, remaining));
+        setTimeout(resolve, Math.min(TIMEOUTS.POLL_INTERVAL, remaining));
       });
     }
   }
+
 
   /** Reads a configured field value, text or HTML attribute */
   function readElement(step) {
     const element = findElement(step.selector);
     if (!isVisible(element)) {
-      throw new Error(`Element is not visible: ${step.selector}`);
+      throw new Error(ERROR_MESSAGES.ELEMENT_IS_NOT_VISIBLE(step.selector));
     }
     if (element instanceof HTMLInputElement &&
-        ["password", "hidden", "file"].includes(element.type)) {
-      throw new Error("Reading this field type is unsupported.");
+        FIELD_SETTINGS.UNREADABLE_INPUT_TYPES.includes(element.type)) {
+      throw new Error(ERROR_MESSAGES.READING_THIS_FIELD_TYPE_IS_UNSUPPORTED);
     }
     let value;
     if (step.attribute) {
       value = element.getAttribute(step.attribute);
       if (value === null) {
-        throw new Error(`Attribute not found: ${step.attribute}`);
+        throw new Error(ERROR_MESSAGES.ATTRIBUTE_NOT_FOUND(step.attribute));
       }
     } else if (isSupportedField(element)) {
       value = getFieldValue(element);
@@ -448,46 +239,46 @@ async function populateFields(message) {
       }
       const remaining = deadline - Date.now();
       if (remaining <= 0) {
-        throw new Error(`Timeout waiting for element: ${selector}`);
+        throw new Error(ERROR_MESSAGES.TIMEOUT_WAITING_FOR_ELEMENT(selector));
       }
       await new Promise((resolve) => {
-        setTimeout(resolve, Math.min(POLL_INTERVAL, remaining));
+        setTimeout(resolve, Math.min(TIMEOUTS.POLL_INTERVAL, remaining));
       });
     }
   }
 
 
   // EXECUTION
-/** Routes content actions to their respective handlers */
-async function executeAction(message) {
-  validateTarget(message.expectedUrl, message.configuredUrl);
-  if (!Number.isInteger(message.timeout) || message.timeout <= 0) {
-    throw new Error("Invalid workflow timeout.");
+  /** Routes content actions to their respective handlers */
+  async function executeAction(message) {
+    validateTarget(message.expectedUrl, message.configuredUrl);
+    if (!Number.isInteger(message.timeout) || message.timeout <= 0) {
+      throw new Error(ERROR_MESSAGES.INVALID_WORKFLOW_TIMEOUT);
+    }
+    switch (message.action) {
+      case WORKFLOW_ACTIONS.POPULATE:
+        return populateFields(message);
+      case WORKFLOW_ACTIONS.CLICK:
+        return clickElement(message.step);
+      case WORKFLOW_ACTIONS.SELECT:
+        return selectOption(message);
+      case WORKFLOW_ACTIONS.READ:
+        return readElement(message.step);
+      case WORKFLOW_ACTIONS.WAIT_FOR:
+        return waitForElement(message, true);
+      case WORKFLOW_ACTIONS.WAIT_UNTIL_GONE:
+        return waitForElement(message, false);
+      default:
+        throw new Error(ERROR_MESSAGES.UNSUPPORTED_CONTENT_ACTION(message.action));
+    }
   }
-  switch (message.action) {
-    case "populate":
-      return populateFields(message);
-    case "click":
-      return clickElement(message.step);
-    case "select":
-      return selectOption(message);
-    case "read":
-      return readElement(message.step);
-    case "wait_for":
-      return waitForElement(message, true);
-    case "wait_until_gone":
-      return waitForElement(message, false);
-    default:
-      throw new Error(`Unsupported content action: ${message.action}`);
-  }
-}
 
 
   // MESSAGES
   /** Handles instructions received from the extension background script */
   function onMessage(message, sender, sendResponse) {
     if (sender.id !== EXTENSION.runtime.id) return false;
-    if (!message || message.type !== "content:execute") return false;
+    if (!message || message.type !== BROWSER_MESSAGES.CONTENT_EXECUTE) return false;
     executeAction(message)
       .then(function (response) {
         sendResponse(response);
@@ -505,5 +296,5 @@ async function executeAction(message) {
   // INITIALISE
   /** Registers the content script message listener once per document */
   EXTENSION.runtime.onMessage.addListener(onMessage);
-  globalThis[SCRIPT_KEY] = true;
+  globalThis[BROWSER_SETTINGS.CONTENT_SCRIPT_KEY] = true;
 })();

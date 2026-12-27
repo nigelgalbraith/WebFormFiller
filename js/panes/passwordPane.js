@@ -1,7 +1,7 @@
 // IMPORTS
+import "../core/constants.js";
 import { el } from "../core/helpers.js";
 import {
-  MIN_PASSWORD_LENGTH,
   hasMasterPassword,
   isStorageUnlocked,
   unlockStorage,
@@ -10,6 +10,22 @@ import {
   replaceRecoveryKey,
   resetStorage
 } from "../core/storageManager.js";
+
+// CONSTANTS
+const {
+  BUTTON_LABELS,
+  CSS_CLASSES,
+  DIALOG_SETTINGS,
+  DOM_IDS,
+  ERROR_MESSAGES,
+  FIELD_TYPES,
+  FORM_LABELS,
+  PASSWORD,
+  PASSWORD_MESSAGES,
+  RECOVERY,
+  RECOVERY_MESSAGES,
+  TIMEOUTS
+} = globalThis.WebFormFillerConstants;
 
 // STATE
 let pending = null;
@@ -20,18 +36,18 @@ let pending = null;
 function saveKey(key) {
   const file = new Blob(
     [key + "\n"],
-    { type: "text/plain;charset=utf-8" }
+    { type: RECOVERY.MIME_TYPE }
   );
   const url = URL.createObjectURL(file);
   const link = el("a");
   link.href = url;
-  link.download = "WebFormFiller-Recovery-Key.txt";
+  link.download = RECOVERY.FILENAME;
   document.body.append(link);
   try {
     link.click();
   } finally {
     link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    setTimeout(() => URL.revokeObjectURL(url), TIMEOUTS.RECOVERY_URL_REVOKE);
   }
 }
 
@@ -39,15 +55,15 @@ function saveKey(key) {
 // DIALOG
 /** Displays the password management dialogue */
 function showPasswordDialog(initial) {
-  const dialog = el("dialog", "password-dialog");
-  const form = el("form", "form-grid");
-  const title = el("h2", "pane-title");
-  const help = el("p", "password-help");
-  const status = el("div", "password-status");
-  const actions = el("div", "password-actions");
-  title.id = "password-title";
-  help.id = "password-help";
-  status.id = "password-status";
+  const dialog = el("dialog", CSS_CLASSES.PASSWORD_DIALOG);
+  const form = el("form", CSS_CLASSES.FORM_GRID);
+  const title = el("h2", CSS_CLASSES.PANE_TITLE);
+  const help = el("p", CSS_CLASSES.PASSWORD_HELP);
+  const status = el("div", CSS_CLASSES.PASSWORD_STATUS);
+  const actions = el("div", CSS_CLASSES.PASSWORD_ACTIONS);
+  title.id = DOM_IDS.PASSWORD_TITLE;
+  help.id = DOM_IDS.PASSWORD_HELP;
+  status.id = DOM_IDS.PASSWORD_STATUS;
   status.setAttribute("role", "status");
   dialog.setAttribute("aria-labelledby", title.id);
   form.method = "dialog";
@@ -57,49 +73,61 @@ function showPasswordDialog(initial) {
     let busy = false;
     let fields = {};
     let buttons = [];
+
+
     function clearFields() {
       for (const input of Object.values(fields)) {
         input.value = "";
       }
     }
+
+
     function finish(success) {
       clearFields();
       if (dialog.open) dialog.close();
       dialog.remove();
       resolve(success);
     }
+
+
     function button(text, action) {
-      const node = el("button", "form-button", text);
+      const node = el("button", CSS_CLASSES.FORM_BUTTON, text);
       node.type = action ? "button" : "submit";
       if (action) node.onclick = action;
       buttons.push(node);
       actions.append(node);
       return node;
     }
-    function field(id, caption, type = "password", autocomplete = "off") {
-      const row = el("div", "form-row");
-      const label = el("label", "form-label", caption);
-      const input = el("input", "form-input");
+
+
+    function field(id, caption, type = FIELD_TYPES.PASSWORD, autocomplete = "off") {
+      const row = el("div", CSS_CLASSES.FORM_ROW);
+      const label = el("label", CSS_CLASSES.FORM_LABEL, caption);
+      const input = el("input", CSS_CLASSES.FORM_INPUT);
       label.htmlFor = input.id = id;
       input.type = type;
       input.required = true;
       if (autocomplete === "new-password") {
-        input.minLength = MIN_PASSWORD_LENGTH;
+        input.minLength = PASSWORD.MIN_LENGTH;
       }
       input.autocomplete = autocomplete;
       input.spellcheck = false;
-      input.setAttribute("aria-describedby", "password-help password-status");
+      input.setAttribute("aria-describedby", DIALOG_SETTINGS.PASSWORD_DESCRIPTION_IDS);
       fields[id] = input;
       row.append(label, input);
       form.append(row);
       return input;
     }
+
+
     function setBusy(value) {
       busy = value;
       for (const control of [...buttons, ...Object.values(fields)]) {
         control.disabled = value;
       }
     }
+
+
     function render(next, key = null) {
       clearFields();
       fields = {};
@@ -109,11 +137,13 @@ function showPasswordDialog(initial) {
       form.replaceChildren(title, help);
       status.textContent = "";
       if (mode === "key") {
-        title.textContent = "Save your recovery key";
-        help.textContent = "This key is shown only once. Anyone with it can access your remembered data. Save it privately outside the extension folder. The TXT file is unencrypted.";
-        const output = field("saved-key", "Recovery key", "text");
+        title.textContent = RECOVERY_MESSAGES.SAVE_TITLE;
+        help.textContent = RECOVERY_MESSAGES.SAVE_HELP;
+        const output = field("saved-key", FORM_LABELS.RECOVERY_KEY, FIELD_TYPES.TEXT);
         output.readOnly = true;
         output.value = key;
+
+
         function allowConfirmation(message) {
           status.textContent = message;
           done.disabled = false;
@@ -121,106 +151,75 @@ function showPasswordDialog(initial) {
         output.addEventListener("copy", event => {
           if (event.isTrusted && output.selectionStart === 0 &&
               output.selectionEnd === output.value.length) {
-            allowConfirmation("Check the pasted key in a private location, then clear the clipboard.");
+            allowConfirmation(RECOVERY_MESSAGES.VERIFY_COPIED_KEY);
           }
         });
-        button("Copy key", async () => {
+        button(BUTTON_LABELS.COPY_KEY, async () => {
           try {
             await navigator.clipboard.writeText(output.value);
-            allowConfirmation("Copied. Save the key privately, then clear the clipboard.");
+            allowConfirmation(RECOVERY_MESSAGES.KEY_COPIED);
           } catch {
             output.focus();
             output.select();
-            status.textContent = "Press Ctrl+C to copy the full key or use Save as TXT.";
+            status.textContent = RECOVERY_MESSAGES.COPY_KEY_HELP;
           }
         });
-        button("Save as TXT", () => {
+        button(BUTTON_LABELS.SAVE_KEY, () => {
           try {
             saveKey(output.value);
-            allowConfirmation("Check that the TXT file was saved before confirming.");
+            allowConfirmation(RECOVERY_MESSAGES.VERIFY_SAVED_KEY);
           } catch {
-            status.textContent = "Could not start the download. Try Copy key.";
+            status.textContent = RECOVERY_MESSAGES.KEY_DOWNLOAD_FAILED;
           }
         });
-        const done = button("I have saved my key", () => {
+        const done = button(BUTTON_LABELS.KEY_SAVED, () => {
           if (!done.disabled) finish(true);
         });
         done.disabled = true;
       } else if (mode === "forgot") {
-        title.textContent = "Forgot master password?";
-        help.textContent = "Use your recovery key to keep saved data. Without it, you can delete all remembered settings and start again.";
-        button("Back", () => render("unlock"));
-        button("Use recovery key", () => render("recover"));
-        button("Reset without key", () => render("reset"));
+        title.textContent = PASSWORD_MESSAGES.FORGOT_TITLE;
+        help.textContent = PASSWORD_MESSAGES.FORGOT_HELP;
+        button(BUTTON_LABELS.BACK, () => render("unlock"));
+        button(BUTTON_LABELS.USE_RECOVERY_KEY, () => render("recover"));
+        button(BUTTON_LABELS.RESET_WITHOUT_KEY, () => render("reset"));
       } else {
-        const [heading, description, submit] = {
-          create: [
-            "Create master password",
-            `Use at least ${MIN_PASSWORD_LENGTH} characters. You will receive a recovery key.`,
-            "Create password"
-          ],
-          unlock: [
-            "Unlock remembered settings",
-            "Enter your master password for this Firefox session.",
-            "Unlock"
-          ],
-          change: [
-            "Change master password",
-            `Use at least ${MIN_PASSWORD_LENGTH} characters. Your saved settings and recovery key will remain valid.`,
-            "Change password"
-          ],
-          recover: [
-            "Recover settings",
-            `Enter your recovery key and a new password of at least ${MIN_PASSWORD_LENGTH} characters. Your old recovery key will be replaced.`,
-            "Recover"
-          ],
-          replace: [
-            "Replace recovery key",
-            "Your previous recovery key will stop working immediately.",
-            "Replace key"
-          ],
-          reset: [
-            "Delete remembered settings",
-            "This permanently deletes all saved configurations, CSV copies and password settings for every website. Original files are untouched. Type RESET to confirm.",
-            "Delete all saved settings"
-          ]
-        }[mode];
+        const [heading, description, submit] = PASSWORD_MESSAGES.DIALOGS[mode];
         title.textContent = heading;
         help.textContent = description;
-        if (["unlock", "change", "replace"].includes(mode)) {
+        if (DIALOG_SETTINGS.PASSWORD_CURRENT_MODES.includes(mode)) {
           field(
             "current",
-            "Current master password",
-            "password",
+            FORM_LABELS.CURRENT_PASSWORD,
+            FIELD_TYPES.PASSWORD,
             "current-password"
           );
         }
         if (mode === "recover") {
-          field("recovery", "Recovery key");
+          field("recovery", FORM_LABELS.RECOVERY_KEY);
         }
-        if (["create", "change", "recover"].includes(mode)) {
+        if (DIALOG_SETTINGS.PASSWORD_NEW_MODES.includes(mode)) {
           field(
             "password",
-            "New master password",
-            "password",
+            FORM_LABELS.NEW_PASSWORD,
+            FIELD_TYPES.PASSWORD,
             "new-password"
           );
           field(
             "confirm",
-            "Confirm password",
-            "password",
+            FORM_LABELS.CONFIRM_PASSWORD,
+            FIELD_TYPES.PASSWORD,
             "new-password"
           );
         }
         if (mode === "reset") {
-          field("confirmation", "Type RESET", "text");
+          field("confirmation", FORM_LABELS.RESET_CONFIRMATION, FIELD_TYPES.TEXT);
         }
-        button("Cancel", () => finish(false));
+        button(BUTTON_LABELS.CANCEL, () => finish(false));
         if (mode === "unlock") {
-          button("Forgot password?", () => render("forgot"));
+          button(BUTTON_LABELS.FORGOT_PASSWORD, () => render("forgot"));
         }
         if (mode === "change") {
-          button("Replace recovery key", () => render("replace"));
+          button(BUTTON_LABELS.REPLACE_RECOVERY_KEY, () => render("replace"));
         }
         button(submit);
       }
@@ -229,6 +228,8 @@ function showPasswordDialog(initial) {
         (Object.values(fields)[0] || buttons[0]).focus();
       }
     }
+
+
     async function submit(event) {
       event.preventDefault();
       if (busy || mode === "key" || mode === "forgot") return;
@@ -240,13 +241,13 @@ function showPasswordDialog(initial) {
         confirmation
       } = fields;
       if (password && password.value !== confirm.value) {
-        status.textContent = "Passwords do not match.";
+        status.textContent = ERROR_MESSAGES.PASSWORDS_DO_NOT_MATCH;
         confirm.value = "";
         confirm.focus();
         return;
       }
       setBusy(true);
-      status.textContent = "Working…";
+      status.textContent = PASSWORD_MESSAGES.WORKING;
       try {
         let key;
         switch (mode) {
@@ -286,7 +287,7 @@ function showPasswordDialog(initial) {
       } catch (error) {
         clearFields();
         status.textContent = error.message ||
-          "Unable to complete the operation.";
+          ERROR_MESSAGES.UNABLE_TO_COMPLETE_OPERATION;
       } finally {
         if (busy) setBusy(false);
         if (dialog.open) {

@@ -1,14 +1,17 @@
 # WebFormFiller
 
-WebFormFiller is a Firefox desktop extension that opens in a separate tab.
-Enter details once, then use a JSON configuration to fill fields on a website.
-One configuration can contain multiple forms, optional CSV lookups and custom workflows.
+WebFormFiller is a free Firefox desktop extension for filling website forms from a separate tab. It requires no WebFormFiller account. The website’s own sign-in and access requirements still apply.
 
-Load files manually without a password, or tick **Remember Config** to keep an encrypted local copy for future visits.
+**New in 1.1.0 — Config Builder** lets you detect fields on an open page, choose which ones to fill and export a reusable JSON configuration. You can build a basic form without writing JSON.
+
+- **Starting from scratch?** [Create a configuration](#create-a-configuration).
+- **Already have a JSON file?** [Fill a website form](#fill-a-website-form).
+- **Want to reuse your files?** [Remember a configuration locally](#remembering-configurations) with optional CSV lookups.
+- **Want custom workflows?** See the [Configuration Guide](https://github.com/nigelgalbraith/WebFormFiller/blob/main/CONFIGURATION.md).
 
 ## Installation
 
-1. Open [GitHub Releases](../../releases/latest) and download the signed `.xpi` under **Assets** when available.
+1. Open [GitHub Releases](https://github.com/nigelgalbraith/WebFormFiller/releases/latest) and download the signed `.xpi` under **Assets** when available.
 2. Open `about:addons` in Firefox.
 3. Click the gear icon and select **Install Add-on From File…**.
 4. Select the downloaded file and confirm installation.
@@ -16,14 +19,72 @@ Load files manually without a password, or tick **Remember Config** to keep an e
 Using the signed extension requires no Mozilla account, Python installation or local server.
 For unsigned ZIP packages, see [Testing the extension](#testing-the-extension).
 
-## Getting started
+## Create a configuration
+
+1. Open the website in Firefox. Navigate to the exact form you want and wait for its fields to appear.
+2. Launch **Web Form Filler** from the Extensions menu. Choose **Config Builder**.
+3. Select the website under **Website Tab**. The list covers the current Firefox window. Click **Refresh Tabs** if you opened or navigated a tab after opening the builder.
+4. Click **Detect Fields** and approve access to the selected website if prompted. The scan reads field descriptions and selectors from the main document. It does not fill or submit the form.
+5. Review each form under **Detected Fields**. Tick the fields to include. **Deselect All** clears the selection. **Select Recommended** adds suggested fields and keeps any manual selections.
+6. Click **Edit** to change a label, type, default, selector or CSV mapping. Check **Include in configuration** for each field you want and click **Save Mapping**.
+7. Check the address under **Configuration**, then choose **Preview JSON**. Review the URL, selected fields, fixed values and destinations.
+8. Click **Export JSON** and verify the download. Return to **Form Filler** and use **Load Configuration** to open the exported file.
+
+**Save Mapping** updates the current draft only. The builder creates new configurations. To modify an existing JSON file while preserving custom sections and workflows, edit it in a text editor.
+
+**Before switching pages**, export your draft or finish entering your form data. Switching between the builder and filler reloads the extension page. A warning can appear even after export because the extension cannot verify that the download finished.
+
+### Review detected fields
+
+Detection skips hidden, disabled, read-only and password controls. Fields marked **Needs review** start unticked. Review checkboxes, radio buttons, dropdowns and selectors based on position before including them. A positional selector can point to a different field if a site changes its layout.
+
+If a scan finds no supported fields, previous detection results and JSON previews are cleared unless you choose to keep your unsaved edits. Selecting another tab alone does not change the draft.
+
+### Edit a mapping
+
+For example, if the website has a first-name input, use the label `First name`, ID `first_name` and type `text`. Keep the detected selector if it identifies the correct website field. The builder generates the mapping from `{first_name}` to that selector.
+
+| Setting | What to enter |
+|---|---|
+| Form name | The name shown when choosing between forms |
+| Field ID | A unique name within the form, such as `street` |
+| CSS selectors | One destination per line. Multiple destinations receive the same value |
+| Default value | An initial value you can change before filling |
+| Constant | A fixed value. Hiding it in the form does not hide it in exported JSON |
+| Dropdown | Enter one option per line, such as `NZ=New Zealand`. Use `NZ` as the default value |
+| Mapping group | Optional name for a custom populate step. The generated **Fill Form** button uses all included mappings |
+
+### Add a CSV lookup
+
+Choose the `lookup` field type. For a form with included fields named `street` and `suburb`, try these settings with a CSV containing `Street` and `Suburb` headers.
+
+| Setting | Example |
+|---|---|
+| CSV filename | `ChristchurchStreets.csv` |
+| Search columns | `Street, Suburb` |
+| Display format | `{Street}, {Suburb}` |
+
+Enter one CSV column and destination field ID per line under **CSV mappings**.
+
+```text
+Street=street
+Suburb=suburb
+```
+
+Include both destination fields in the same form. The export contains the CSV reference and mappings. Load the actual CSV folder in Form Filler.
+
+**Exported JSON is unencrypted.** It includes the full detected URL, including any query string or fragment, plus configured defaults and constants. Avoid URLs containing session tokens or private record details. Keep exports private and check them before sharing. Remembering a configuration encrypts a separate local copy and leaves the downloaded file unchanged.
+
+## Fill a website form
 
 1. Open the website and select **Web Form Filler** from Firefox's Extensions menu.
 2. If a saved configuration does not open, click **Load Configuration** and select your JSON file.
 3. If prompted, click **Connect** and grant access to the configured website.
 4. If **Lookup Folder** appears and no files are loaded, click **Select Lookup Folder** and choose your CSV folder.
-5. Select a form, enter your details and run the required workflow.
+5. If there are multiple forms, choose one. A single form is selected automatically. Enter your details and click **Fill Form** or the desired workflow button.
 6. Review the populated fields on the website.
+
+Builder-generated configurations include **Clear** to reset the local form and **Fill Form** to validate, populate and focus the website tab. Neither button submits the website form.
 
 Opening WebFormFiller does not run a workflow. Review any unfamiliar configuration before running it. A workflow can click a website's submit button.
 
@@ -31,6 +92,8 @@ Opening WebFormFiller does not run a workflow. Review any unfamiliar configurati
 
 | Control | Purpose |
 |---|---|
+| Config Builder | Create and export a configuration from an open tab |
+| Form Filler | Return from the builder to load and use a configuration |
 | View Config | Inspect the loaded JSON without editing it |
 | Config Overview | Review mappings, lookups and workflow actions |
 | Config Help | Open the configuration guide on GitHub |
@@ -48,7 +111,7 @@ Opening WebFormFiller does not run a workflow. Review any unfamiliar configurati
 ## Website detection and tabs
 
 WebFormFiller looks up remembered configurations by **origin** (protocol, hostname and port).
-Pages on the same origin share one remembered entry.
+Pages on the same origin share **one remembered entry**, even when the builder has exported separate files for different pages. Keep separate JSON backups if you switch between them.
 
 Connecting to a tab also requires the configured path, query string and fragment to match.
 Trailing slashes on the path are ignored. For example, a configuration for
@@ -79,7 +142,7 @@ With overwriting disabled, a conflicting existing value can stop the population 
 
 If every mapping is skipped, the workflow reports **No fields available to populate.**
 
-See the [Configuration Guide](CONFIGURATION.md) for JSON examples, field types, CSS selectors, lookups and workflows.
+See the [Configuration Guide](https://github.com/nigelgalbraith/WebFormFiller/blob/main/CONFIGURATION.md) for JSON examples, field types, CSS selectors, lookups and workflows.
 
 ## Remembering configurations
 
@@ -125,7 +188,7 @@ Closing the application tab leaves the Firefox session unlocked. After restartin
 
 **Lock** is available while storage is unlocked, even when **Remember Config** is unticked.
 
-Confirming the warning clears the session key and loaded forms across open WebFormFiller tabs. **Unsaved entries will be lost.**
+Confirming the warning clears the session key and loaded forms across open Form Filler tabs. Locking does not clear a separate builder draft or remove downloaded files. **Unsaved entries will be lost.**
 
 Click **Unlock** to restore a remembered configuration. Reload manual files as needed.
 
@@ -201,10 +264,10 @@ WebFormFiller keeps no history of entered form values and includes no analytics 
 | Permission | Purpose |
 |---|---|
 | `activeTab` | Temporary access to the selected tab |
-| `scripting` | Execute configured website interactions |
-| `tabs` | Identify, open and manage tabs |
+| `scripting` | Detect fields on request and execute configured website interactions |
+| `tabs` | List website tabs in the current window and manage connections |
 | `storage` | Store configurations and manage sessions |
-| Optional HTTP/HTTPS host access | Request access to configured websites |
+| Optional HTTP/HTTPS host access | Request access to the website selected for detection or filling |
 
 ## Testing the extension
 
@@ -218,12 +281,19 @@ Temporary add-ons are removed when Firefox restarts. After editing source files,
 
 Use **F12 → Console** or **Inspect** for troubleshooting.
 
+### Check the builder
+
+1. Open the [RoboForm test page](https://www.roboform.com/filling-test-all-fields) and use fictional details only.
+2. Detect its fields, deselect all and include two text inputs from the same form.
+3. Change one label, save the mapping and check the preview for the two intended selectors.
+4. Export the JSON, load it in Form Filler and click **Fill Form**. Verify both destinations and check that other fields were left alone.
+
 ### Supplied examples
 
 1. Open the [RoboForm test page](https://www.roboform.com/filling-test-all-fields).
 2. Launch WebFormFiller and load `config-sample/RoboFormChristchurchConfig.json`.
 3. Grant website access if requested and select the `lookups-sample/` folder.
-4. Select **Customer Details** and enter sample data.
+4. Enter sample data in **Customer Details**. The form selector is hidden for a single form.
 5. Type `123 Riccarton Road` into **Street Address** and choose a suggestion.
 6. Verify the suburb, city and postcode. Click **Fill Form** and review the website fields.
 7. Return to WebFormFiller to test **Clear** and **Open New Tab**.
@@ -256,15 +326,17 @@ Run the appropriate command from the project root.
 | Windows | `python PythonFiles/Build-Addon.py` |
 | Linux | `python3 PythonFiles/Build-Addon.py` |
 
-The builder reads the version from `manifest.json` and creates `dist/WebFormFiller-<version>.zip`.
+The Python packaging script reads the version from `manifest.json` and creates `dist/WebFormFiller-<version>.zip`.
 
 Building the same version again overwrites its unsigned package.
 
 ### Build privacy
 
-The builder does not read your Firefox profile or extension storage.
+The packaging script does not read your Firefox profile or extension storage.
 
 It includes `manifest.json`, `index.html`, `README.md`, `LICENSE` and every file under `css/`, `extension/`, `js/`, `images/favicon/optimized/` and `images/icons/optimized/`.
+
+The example configurations, sample CSV and configuration guide are available in the source repository. They are excluded from the extension package.
 
 Keep recovery keys, private configurations and customer records outside the repository.
 
@@ -286,9 +358,9 @@ For updates, retain the extension ID, increment the manifest version, rebuild an
 |---|---|
 | `index.html`, `manifest.json` | Application entry point and Firefox settings |
 | `js/core/` | Configuration, encryption, storage, lookups and workflows |
-| `js/pages/` | Form page, configuration viewer, overview and help |
-| `js/panes/` | Website selection, password recovery, forms and status |
-| `extension/` | Background and website content scripts |
+| `js/pages/` | Form Filler, Config Builder, configuration viewer, overview and help |
+| `js/panes/` | Tab selection, field detection, mapping editor, password recovery, forms and status |
+| `extension/` | Background, field detection and website interaction scripts |
 | `css/`, `images/` | Styles, themes and icons |
 | `config-sample/`, `lookups-sample/` | Example configurations and Christchurch street data |
 | `PythonFiles/` | Build and image optimisation utilities |

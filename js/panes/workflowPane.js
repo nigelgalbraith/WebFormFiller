@@ -1,22 +1,26 @@
 // IMPORTS
+import "../core/constants.js";
 import { el, renderHostTitle } from "../core/helpers.js";
 
 // CONSTANTS
-const PANE_CLASS = "pane pane-host--workflow";
-const ACTIONS_CLASS = "workflow-actions";
-const BUTTON_CLASS = "workflow-button";
-const LOCAL_ACTIONS = new Set([
-  "clear",
-  "validate",
-  "confirm"
-]);
+const {
+  CSS_CLASSES,
+  EVENTS,
+  STATE_EVENTS,
+  STATE_KEYS,
+  STATUS_TYPES,
+  WORKFLOWS,
+  WORKFLOW_ACTIONS,
+  WORKFLOW_MESSAGES
+} = globalThis.WebFormFillerConstants;
+
 
 // BUILD
 /** Determines whether a workflow requires an existing website connection */
 function requiresConnection(button) {
   for (const step of button.steps) {
-    if (LOCAL_ACTIONS.has(step.action)) continue;
-    if (step.action === "open_tab") return false;
+    if (WORKFLOWS.CONNECTION_FREE_ACTIONS.includes(step.action)) continue;
+    if (step.action === WORKFLOW_ACTIONS.OPEN_TAB) return false;
     return true;
   }
   return false;
@@ -26,16 +30,16 @@ function requiresConnection(button) {
 /** Determines the configured or default button appearance */
 function getButtonStyle(button) {
   if (button.style) return button.style;
-  if (button.steps.length === 1 && button.steps[0].action === "clear") {
-    return "secondary";
+  if (button.steps.length === 1 && button.steps[0].action === WORKFLOW_ACTIONS.CLEAR) {
+    return CSS_CLASSES.SECONDARY_BUTTON;
   }
-  return "primary";
+  return CSS_CLASSES.PRIMARY_BUTTON;
 }
 
 
 /** Creates a workflow button from its configuration */
 function createWorkflowButton(config) {
-  const button = el("button", BUTTON_CLASS, config.label);
+  const button = el("button", CSS_CLASSES.WORKFLOW_BUTTON, config.label);
   button.type = "button";
   button.classList.add(getButtonStyle(config));
   if (config.description) button.title = config.description;
@@ -47,30 +51,32 @@ function createWorkflowButton(config) {
 /** Builds the workflow pane and registers its configured buttons */
 export function buildWorkflowPane(settings, api) {
   const { events, state, workflowManager, formApi } = api;
-  const host = el("section", PANE_CLASS);
-  const actions = el("div", ACTIONS_CLASS);
+  const host = el("section", CSS_CLASSES.WORKFLOW_PANE);
+  const actions = el("div", CSS_CLASSES.WORKFLOW_ACTIONS);
   const buttons = [];
   const cleanups = [];
   let destroyed = false;
   if (settings.title) renderHostTitle(host, settings.title);
   host.appendChild(actions);
 
+
   // BUTTON STATE
   /** Updates button availability using connection and workflow state */
   function refreshButtons() {
-    const running = state.get("workflowRunning") === true;
-    const connected = Number.isInteger(state.get("tabId"));
+    const running = state.get(STATE_KEYS.WORKFLOW_RUNNING) === true;
+    const connected = Number.isInteger(state.get(STATE_KEYS.TAB_ID));
     for (const item of buttons) {
       const requiresTab = requiresConnection(item.config);
       const disabled = item.config.enabled === false;
       item.element.disabled = running || disabled || (requiresTab && !connected);
       if (requiresTab && !connected) {
-        item.element.title = "Connect to the configured website first.";
+        item.element.title = WORKFLOW_MESSAGES.CONNECT_FIRST;
       } else {
         item.element.title = item.config.description || "";
       }
     }
   }
+
 
   // EXECUTION
   /** Executes the selected workflow using the current form interface */
@@ -80,12 +86,13 @@ export function buildWorkflowPane(settings, api) {
       await workflowManager.execute(config, formApi);
     } catch (error) {
       if (destroyed) return;
-      events.emit("status:changed", {
+      events.emit(EVENTS.STATUS_CHANGED, {
         message: error.message,
-        type: "error"
+        type: STATUS_TYPES.ERROR
       });
     }
   }
+
 
   // EVENTS
   /** Registers a workflow button and its click handler */
@@ -104,17 +111,17 @@ export function buildWorkflowPane(settings, api) {
       button.removeEventListener("click", onClick);
     });
   }
-
   // INITIALISE
   /** Generates buttons in their configured display order */
   for (const config of settings.buttons) {
     if (config.visible === false) continue;
     registerButton(config);
   }
-  cleanups.push(events.on("state:changed:workflowRunning", refreshButtons));
-  cleanups.push(events.on("state:changed:tabId", refreshButtons));
+  cleanups.push(events.on(STATE_EVENTS.WORKFLOW_RUNNING_CHANGED, refreshButtons));
+  cleanups.push(events.on(STATE_EVENTS.TAB_ID_CHANGED, refreshButtons));
   host.hidden = buttons.length === 0;
   refreshButtons();
+
 
   // CLEANUP
   /** Removes button handlers and event subscriptions */
@@ -127,6 +134,5 @@ export function buildWorkflowPane(settings, api) {
     cleanups.length = 0;
     buttons.length = 0;
   }
-
   return { node: host, refreshButtons, destroy };
 }

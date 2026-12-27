@@ -1,19 +1,21 @@
 // CONSTANTS
-const EXTENSION = globalThis.browser || globalThis.chrome;
-const { tabs, runtime, storage, permissions, scripting, windows } = EXTENSION;
-const APP = new URL(runtime.getURL("index.html"));
-const PAGE_LOAD_TIMEOUT = 30000;
-const CONTENT_ACTIONS = new Set([
-  "populate",
-  "click",
-  "wait_for",
-  "wait_until_gone",
-  "select",
-  "read"
-]);
-
+const {
+  BROWSER_MESSAGES,
+  BROWSER_MESSAGE_SETTINGS,
+  BROWSER_SETTINGS,
+  ERROR_MESSAGES,
+  PARSING,
+  STATUS_MESSAGES,
+  STORAGE,
+  TIMEOUTS,
+  WORKFLOWS,
+  WORKFLOW_ACTIONS
+} = globalThis.WebFormFillerConstants;
 
 // STATE
+const EXTENSION = globalThis.browser || globalThis.chrome;
+const { tabs, runtime, storage, permissions, scripting, windows } = EXTENSION;
+const APP = new URL(runtime.getURL(BROWSER_SETTINGS.APPLICATION_PAGE));
 const pending = new Map();
 
 
@@ -22,7 +24,7 @@ const pending = new Map();
 function websiteOrigin(url) {
   try {
     const parsed = new URL(url);
-    return ["http:", "https:"].includes(parsed.protocol)
+    return BROWSER_SETTINGS.SUPPORTED_WEBSITE_PROTOCOLS.includes(parsed.protocol)
       ? parsed.origin
       : null;
   } catch {
@@ -43,8 +45,8 @@ function matchesWebsite(url, configured, expected = configured) {
   }
   const actual = new URL(url);
   const page = new URL(expected);
-  return actual.pathname.replace(/\/+$/, "") ===
-    page.pathname.replace(/\/+$/, "") &&
+  return actual.pathname.replace(PARSING.TRAILING_SLASH, "") ===
+    page.pathname.replace(PARSING.TRAILING_SLASH, "") &&
     actual.search === page.search &&
     actual.hash === page.hash;
 }
@@ -60,7 +62,7 @@ function validateSender(sender) {
     url.host !== APP.host ||
     url.pathname !== APP.pathname
   ) {
-    throw new Error("Unauthorised application page.");
+    throw new Error(ERROR_MESSAGES.UNAUTHORISED_APPLICATION_PAGE);
   }
 }
 
@@ -71,10 +73,10 @@ async function checkPermission(url) {
   if (
     !site ||
     !await permissions.contains({
-      origins: [site + "/*"]
+      origins: [site + BROWSER_SETTINGS.HOST_PERMISSION_SUFFIX]
     })
   ) {
-    throw new Error("Website access permission has not been granted.");
+    throw new Error(ERROR_MESSAGES.WEBSITE_ACCESS_PERMISSION_HAS_NOT_BEEN_GRANTED);
   }
 }
 
@@ -82,13 +84,13 @@ async function checkPermission(url) {
 // APPLICATION
 /** Generates the source website session key */
 function sourceKey(id) {
-  return "webform_source_" + id;
+  return STORAGE.SOURCE_SESSION_KEY_PREFIX + id;
 }
 
 
 /** Generates the connected website session key */
 function targetKey(id) {
-  return "application_session_" + id;
+  return STORAGE.TARGET_SESSION_KEY_PREFIX + id;
 }
 
 
@@ -102,7 +104,7 @@ async function readSession(key) {
 async function openApplication(tab) {
   if (!Number.isInteger(tab.id)) return;
   const app = await tabs.create({
-    url: "about:blank",
+    url: BROWSER_SETTINGS.BLANK_PAGE_URL,
     active: true,
     windowId: tab.windowId,
     index: tab.index + 1
@@ -165,6 +167,8 @@ function result(tab) {
 /** Waits for a browser tab to finish loading */
 function waitForTabLoad(id, url = null) {
   return new Promise((resolve, reject) => {
+
+
     function finish(error, tab) {
       clearTimeout(timer);
       tabs.onUpdated.removeListener(updated);
@@ -172,19 +176,23 @@ function waitForTabLoad(id, url = null) {
       if (error) reject(error);
       else resolve(tab);
     }
+
+
     function updated(tabId, change, tab) {
       if (tabId === id && change.status === "complete") {
         finish(null, tab);
       }
     }
+
+
     function removed(tabId) {
       if (tabId === id) {
-        finish(new Error("Website tab was closed."));
+        finish(new Error(ERROR_MESSAGES.WEBSITE_TAB_WAS_CLOSED));
       }
     }
     const timer = setTimeout(() => {
-      finish(new Error("Website took too long to load."));
-    }, PAGE_LOAD_TIMEOUT);
+      finish(new Error(ERROR_MESSAGES.WEBSITE_TOOK_TOO_LONG_TO_LOAD));
+    }, TIMEOUTS.PAGE_LOAD);
     tabs.onUpdated.addListener(updated);
     tabs.onRemoved.addListener(removed);
     const loading = url
@@ -203,7 +211,7 @@ function waitForTabLoad(id, url = null) {
 async function checkTab(id, configured, expected = configured) {
   const tab = await tabs.get(id);
   if (!matchesWebsite(tab.url, configured, expected)) {
-    throw new Error("The tab no longer matches the authorised page.");
+    throw new Error(ERROR_MESSAGES.THE_TAB_NO_LONGER_MATCHES_THE_AUTHORISED_PAGE);
   }
   await checkPermission(tab.url);
   return tab;
@@ -217,7 +225,7 @@ async function inject(id) {
       tabId: id,
       allFrames: false
     },
-    files: ["extension/content.js"]
+    files: BROWSER_SETTINGS.CONTENT_SCRIPT_FILES
   });
 }
 
@@ -249,7 +257,7 @@ async function connectWebsite(message, app) {
     !Array.isArray(config.forms) ||
     !config.forms.length
   ) {
-    throw new Error("Invalid website configuration.");
+    throw new Error(ERROR_MESSAGES.INVALID_CONFIG);
   }
   await disconnect(app.id);
   await checkPermission(config.url);
@@ -281,9 +289,9 @@ async function connectWebsite(message, app) {
 /** Validates and executes an authorised workflow action */
 async function execute(message, app, target, tab) {
   if (message.tabId !== tab.id) {
-    throw new Error("Workflow target mismatch.");
+    throw new Error(ERROR_MESSAGES.WORKFLOW_TARGET_MISMATCH);
   }
-  if (message.action === "focus_tab") {
+  if (message.action === WORKFLOW_ACTIONS.FOCUS_TAB) {
     await tabs.update(tab.id, {
       active: true
     });
@@ -294,14 +302,14 @@ async function execute(message, app, target, tab) {
       success: true
     };
   }
-  if (message.action === "navigate") {
+  if (message.action === WORKFLOW_ACTIONS.NAVIGATE) {
     const path = message.step?.url;
     if (typeof path !== "string" || !path.trim()) {
-      throw new Error("Missing navigation URL.");
+      throw new Error(ERROR_MESSAGES.MISSING_NAVIGATION_URL);
     }
     const url = new URL(path, tab.url).href;
     if (websiteOrigin(url) !== websiteOrigin(target.configured)) {
-      throw new Error("Navigation outside the configured website is not permitted.");
+      throw new Error(ERROR_MESSAGES.NAVIGATION_OUTSIDE_THE_CONFIGURED_WEBSITE_IS_NOT_PERMITTED);
     }
     await disconnect(app.id);
     await waitForTabLoad(tab.id, url);
@@ -312,11 +320,11 @@ async function execute(message, app, target, tab) {
       url: tab.url
     };
   }
-  if (!CONTENT_ACTIONS.has(message.action)) {
-    throw new Error("Unsupported browser action.");
+  if (!WORKFLOWS.CONTENT_ACTIONS.includes(message.action)) {
+    throw new Error(ERROR_MESSAGES.UNSUPPORTED_BROWSER_ACTION);
   }
   if (!Number.isInteger(message.timeout) || message.timeout <= 0) {
-    throw new Error("Invalid workflow timeout.");
+    throw new Error(ERROR_MESSAGES.INVALID_WORKFLOW_TIMEOUT);
   }
   await inject(tab.id);
   tab = await checkTab(
@@ -327,7 +335,7 @@ async function execute(message, app, target, tab) {
   const response = await tabs.sendMessage(
     tab.id,
     {
-      type: "content:execute",
+      type: BROWSER_MESSAGES.CONTENT_EXECUTE,
       action: message.action,
       instructions: message.instructions || [],
       step: message.step || {},
@@ -340,7 +348,7 @@ async function execute(message, app, target, tab) {
     }
   );
   if (!response) {
-    throw new Error("No response received from the target website.");
+    throw new Error(ERROR_MESSAGES.NO_RESPONSE_RECEIVED_FROM_THE_TARGET_WEBSITE);
   }
   return response;
 }
@@ -350,21 +358,21 @@ async function execute(message, app, target, tab) {
 /** Routes incoming application messages */
 async function handleMessage(message, app) {
   switch (message.type) {
-    case "source:get":
+    case BROWSER_MESSAGES.SOURCE_GET:
       return {
         success: true,
         sourceTab: describe(await getSource(app.id))
       };
-    case "target:connect":
+    case BROWSER_MESSAGES.TARGET_CONNECT:
       return connectWebsite(message, app);
-    case "target:disconnect":
+    case BROWSER_MESSAGES.TARGET_DISCONNECT:
       return disconnect(app.id);
   }
   const target = await readSession(targetKey(app.id));
   let tab;
   try {
     if (!target) {
-      throw new Error("No website is currently connected.");
+      throw new Error(ERROR_MESSAGES.NO_WEBSITE_IS_CURRENTLY_CONNECTED);
     }
     tab = await checkTab(
       target.tabId,
@@ -373,12 +381,12 @@ async function handleMessage(message, app) {
     );
   } catch (error) {
     await disconnect(app.id);
-    if (message.type === "target:get") {
+    if (message.type === BROWSER_MESSAGES.TARGET_GET) {
       return result(null);
     }
     throw error;
   }
-  if (message.type === "target:get") {
+  if (message.type === BROWSER_MESSAGES.TARGET_GET) {
     return result(tab);
   }
   return execute(message, app, target, tab);
@@ -400,13 +408,7 @@ function queue(id, action) {
 
 /** Handles asynchronous messages from the application page */
 function onMessage(message, sender, respond) {
-  if (![
-    "source:get",
-    "target:get",
-    "target:connect",
-    "target:disconnect",
-    "workflow:execute"
-  ].includes(message?.type)) {
+  if (!BROWSER_MESSAGE_SETTINGS.APPLICATION_TYPES.includes(message?.type)) {
     return false;
   }
   try {
@@ -426,7 +428,6 @@ function onMessage(message, sender, respond) {
   return true;
 }
 
-
 // INITIALISE
 /** Registers the extension toolbar button and message listeners */
 EXTENSION.action.onClicked.addListener(openApplication);
@@ -436,6 +437,6 @@ tabs.onRemoved.addListener(id => {
     sourceKey(id),
     targetKey(id)
   ])).catch(error => {
-    console.error("Session cleanup failed:", error);
+    console.error(STATUS_MESSAGES.SESSION_CLEANUP_ERROR, error);
   });
 });

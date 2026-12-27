@@ -597,7 +597,7 @@ input[type="radio"] {
   border-radius: 0.625rem;
   font: inherit;
   cursor: pointer;
-  transition: background 0.2s ease, border-color 0.2s ease;
+  transition: *background* 0.2s ease, border-color 0.2s ease;
 }
 
 .pane-host--website-selection .form-button:not(:disabled):hover {
@@ -663,7 +663,9 @@ input[type="radio"] {
   gap: 0.75rem;
 }
 
-.workflow-button {
+.workflow-button,
+:where(.split:has(#builder-website-tab)) .form-button,
+.password-dialog:has(label.form-row) .password-actions .form-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -680,32 +682,45 @@ input[type="radio"] {
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
-.workflow-button.primary {
+.workflow-button.primary,
+.split:has(#builder-website-tab) .pane:has(.overview-table) .workflow-actions > .form-button:first-child,
+.split:has(#builder-website-tab) .pane:has(.configuration-json) .workflow-actions > .form-button:last-child,
+.password-dialog:has(label.form-row) .password-actions .form-button[type="submit"] {
   background: var(--accent);
   color: var(--text-inverse);
   border-color: var(--accent);
 }
 
-.workflow-button.secondary {
+.workflow-button.secondary,
+.split:has(#builder-website-tab) .form-button,
+.password-dialog:has(label.form-row) .password-actions .form-button[type="button"] {
   background: var(--surface-button-muted);
   color: var(--text);
 }
 
-.workflow-button:not(:disabled):hover {
+.workflow-button:not(:disabled):hover,
+:where(.split:has(#builder-website-tab)) .form-button:not(:disabled):hover,
+.password-dialog:has(label.form-row) .password-actions .form-button:not(:disabled):hover {
   transform: translateY(-2px);
   box-shadow: var(--shadow-card-hover);
 }
 
-.workflow-button:active {
+.workflow-button:active,
+:where(.split:has(#builder-website-tab)) .form-button:active,
+.password-dialog:has(label.form-row) .password-actions .form-button:active {
   transform: translateY(0);
 }
 
-.workflow-button:focus-visible {
+.workflow-button:focus-visible,
+:where(.split:has(#builder-website-tab)) .form-button:focus-visible,
+.password-dialog:has(label.form-row) .password-actions .form-button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
 
-.workflow-button:disabled {
+.workflow-button:disabled,
+:where(.split:has(#builder-website-tab)) .form-button:disabled,
+.password-dialog:has(label.form-row) .password-actions .form-button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
@@ -931,6 +946,113 @@ input[type="radio"] {
 }
 
 /* =========================
+   Configuration Builder
+   ========================= */
+.app:has(#builder-website-tab) {
+  width: 100%;
+  max-width: min(72rem, 100%);
+}
+
+.split:has(#builder-website-tab) .workflow-actions,
+.password-dialog:has(label.form-row) .password-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
+  max-width: 29rem;
+  margin-inline: auto;
+  align-items: stretch;
+}
+
+.split:has(#builder-website-tab) .workflow-actions > button,
+.password-dialog:has(label.form-row) .password-actions .form-button {
+  width: 100%;
+  min-width: 0;
+  padding-inline: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.split:has(#builder-website-tab) .field-description {
+  text-align: center;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+
+.split:has(#builder-website-tab) .pane > .field-description:not(:empty) {
+  margin-block: var(--field-gap);
+}
+
+.split:has(#builder-website-tab) .field-description:empty {
+  display: none;
+}
+
+.split:has(#builder-website-tab) .overview-table :is(th, td) {
+  vertical-align: middle;
+}
+
+.split:has(#builder-website-tab) .overview-table :is(th, td):first-child {
+  width: 6rem;
+  text-align: center;
+}
+
+.split:has(#builder-website-tab) .overview-table :is(th, td):last-child {
+  width: 8rem;
+  text-align: center;
+}
+
+.split:has(#builder-website-tab) .overview-table .form-button {
+  width: 100%;
+  max-width: 6rem;
+  padding-inline: 0.5rem;
+}
+
+.split:has(#builder-website-tab) .overview-table .field-description {
+  text-align: left;
+  color: var(--warning);
+}
+
+.split:has(#builder-website-tab) .configuration-json {
+  max-height: 55vh;
+}
+
+.split:has(#builder-website-tab) input[type="checkbox"],
+.password-dialog label.form-row input[type="checkbox"] {
+  width: 1.2rem;
+  height: 1.2rem;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+/* =========================
+   Mapping Editor
+   ========================= */
+.password-dialog:has(label.form-row) {
+  width: min(42rem, 94vw);
+}
+
+.password-dialog label.form-row:has(input[type="checkbox"]) {
+  grid-template-columns: minmax(0, 1fr) auto;
+  cursor: pointer;
+}
+
+.password-dialog:has(label.form-row) .password-actions button:enabled:hover {
+  text-decoration: none;
+}
+
+/* =========================
+   Responsive Builder
+   ========================= */
+@media (max-width: 760px) {
+  .split:has(#builder-website-tab) .pane > div:has(> .overview-table) {
+    overflow-x: auto;
+  }
+
+  .split:has(#builder-website-tab) .overview-table {
+    min-width: 42rem;
+  }
+}
+
+/* =========================
    Responsive
    ========================= */
 @media (max-width: 600px) {
@@ -1004,9 +1126,26 @@ input[type="radio"] {
     padding: 0.5rem 0.25rem;
   }
 
+  .split:has(#builder-website-tab) .workflow-actions,
+  .password-dialog:has(label.form-row) .password-actions {
+    gap: 0.5rem;
+  }
+
+  .split:has(#builder-website-tab) .workflow-actions > button,
+  .password-dialog:has(label.form-row) .password-actions .form-button {
+    padding: 0.65rem 0.4rem;
+  }
+
   .footer {
     padding: 1rem;
     margin: 1rem auto;
+  }
+}
+
+@media (max-width: 420px) {
+  .split:has(#builder-website-tab) .workflow-actions,
+  .password-dialog:has(label.form-row) .password-actions {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

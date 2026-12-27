@@ -1,23 +1,15 @@
 // IMPORTS
+import "./constants.js";
 import { isValidString } from "./helpers.js";
 
 // CONSTANTS
-const APPLICATION_CONFIG = {
-  application: {
-    title: "Web Form Filler"
-  },
-  lookup: {
-    minimum_characters: 3,
-    maximum_results: 10,
-    case_sensitive: false
-  },
-  workflow: {
-    default_timeout: 10000,
-    stop_on_error: true,
-    overwrite_existing: true,
-    skip_empty_values: true
-  }
-};
+const {
+  BROWSER_SETTINGS,
+  CONFIG_DEFAULTS,
+  ERROR_MESSAGES,
+  FIELD_TYPES,
+  PARSING
+} = globalThis.WebFormFillerConstants;
 
 // STATE
 let websiteConfig = null;
@@ -29,27 +21,27 @@ let localFiles = new Map();
 /** Validates the website URL and its available forms */
 function validateWebsiteConfig(config) {
   if (!isValidString(config?.url)) {
-    throw new Error("Website URL is missing.");
+    throw new Error(ERROR_MESSAGES.WEBSITE_URL_IS_MISSING);
   }
   let websiteUrl;
   try {
     websiteUrl = new URL(config.url);
   } catch {
-    throw new Error("Invalid website URL.");
+    throw new Error(ERROR_MESSAGES.INVALID_WEBSITE_URL);
   }
-  if (!["http:", "https:"].includes(websiteUrl.protocol)) {
-    throw new Error("Unsupported website protocol.");
+  if (!BROWSER_SETTINGS.SUPPORTED_WEBSITE_PROTOCOLS.includes(websiteUrl.protocol)) {
+    throw new Error(ERROR_MESSAGES.UNSUPPORTED_WEBSITE_PROTOCOL);
   }
   if (!Array.isArray(config.forms) || config.forms.length === 0) {
-    throw new Error("No forms configured.");
+    throw new Error(ERROR_MESSAGES.NO_FORMS_CONFIGURED);
   }
   const formIds = new Set();
   for (const form of config.forms) {
     if (!isValidString(form.id) || !isValidString(form.name)) {
-      throw new Error("Invalid form definition.");
+      throw new Error(ERROR_MESSAGES.INVALID_FORM_DEFINITION);
     }
     if (formIds.has(form.id)) {
-      throw new Error(`Duplicate form ID: ${form.id}`);
+      throw new Error(ERROR_MESSAGES.DUPLICATE_FORM_ID(form.id));
     }
     formIds.add(form.id);
     validateFormConfig(form);
@@ -60,19 +52,19 @@ function validateWebsiteConfig(config) {
 /** Validates form sections, fields, mappings and workflow buttons */
 function validateFormConfig(form) {
   if (!Array.isArray(form.sections) || form.sections.length === 0) {
-    throw new Error(`No sections configured for ${form.id}.`);
+    throw new Error(ERROR_MESSAGES.NO_SECTIONS_CONFIGURED_FOR(form.id));
   }
   const fieldIds = new Set();
   for (const section of form.sections) {
     if (!Array.isArray(section.fields)) {
-      throw new Error(`Invalid field list in ${form.id}.`);
+      throw new Error(ERROR_MESSAGES.INVALID_FIELD_LIST_IN(form.id));
     }
     for (const field of section.fields) {
       if (!isValidString(field.id) || !isValidString(field.type)) {
-        throw new Error(`Invalid field definition in ${form.id}.`);
+        throw new Error(ERROR_MESSAGES.INVALID_FIELD_DEFINITION_IN(form.id));
       }
       if (fieldIds.has(field.id)) {
-        throw new Error(`Duplicate field ID: ${field.id}`);
+        throw new Error(ERROR_MESSAGES.DUPLICATE_FIELD_ID(field.id));
       }
       fieldIds.add(field.id);
     }
@@ -85,29 +77,29 @@ function validateFormConfig(form) {
 /** Validates destination selectors and field references */
 function validateMappings(form, fieldIds) {
   if (!Array.isArray(form.mappings)) {
-    throw new Error(`Invalid mappings in ${form.id}.`);
+    throw new Error(ERROR_MESSAGES.INVALID_MAPPINGS_IN(form.id));
   }
   for (const mapping of form.mappings) {
     if (!isValidString(mapping.value)) {
-      throw new Error(`Missing mapping value in ${form.id}.`);
+      throw new Error(ERROR_MESSAGES.MISSING_MAPPING_VALUE_IN(form.id));
     }
     if (!Array.isArray(mapping.targets) || mapping.targets.length === 0) {
-      throw new Error(`Missing mapping targets in ${form.id}.`);
+      throw new Error(ERROR_MESSAGES.MISSING_MAPPING_TARGETS_IN(form.id));
     }
     for (const target of mapping.targets) {
       if (!isValidString(target)) {
-        throw new Error(`Invalid target selector in ${form.id}.`);
+        throw new Error(ERROR_MESSAGES.INVALID_TARGET_SELECTOR_IN(form.id));
       }
       try {
         document.querySelector(target);
       } catch {
-        throw new Error(`Invalid CSS selector: ${target}`);
+        throw new Error(ERROR_MESSAGES.INVALID_CSS_SELECTOR(target));
       }
     }
-    const references = mapping.value.matchAll(/\{([^{}]+)\}/g);
+    const references = mapping.value.matchAll(PARSING.PLACEHOLDER);
     for (const reference of references) {
       if (!fieldIds.has(reference[1])) {
-        throw new Error(`Unknown field reference: ${reference[1]}`);
+        throw new Error(ERROR_MESSAGES.UNKNOWN_FIELD_REFERENCE(reference[1]));
       }
     }
   }
@@ -117,18 +109,18 @@ function validateMappings(form, fieldIds) {
 /** Validates workflow buttons and their configured steps */
 function validateButtons(form) {
   if (!Array.isArray(form.buttons) || form.buttons.length === 0) {
-    throw new Error(`No buttons configured for ${form.id}.`);
+    throw new Error(ERROR_MESSAGES.NO_BUTTONS_CONFIGURED_FOR(form.id));
   }
   for (const button of form.buttons) {
     if (!isValidString(button.label)) {
-      throw new Error(`Missing button label in ${form.id}.`);
+      throw new Error(ERROR_MESSAGES.MISSING_BUTTON_LABEL_IN(form.id));
     }
     if (!Array.isArray(button.steps) || button.steps.length === 0) {
-      throw new Error(`No steps configured for ${button.label}.`);
+      throw new Error(ERROR_MESSAGES.NO_STEPS_CONFIGURED_FOR(button.label));
     }
     for (const step of button.steps) {
       if (!isValidString(step.action)) {
-        throw new Error(`Invalid action in ${button.label}.`);
+        throw new Error(ERROR_MESSAGES.INVALID_ACTION_IN(button.label));
       }
     }
   }
@@ -139,21 +131,21 @@ function validateButtons(form) {
 /** Normalises a relative local file path */
 function normalisePath(path) {
   if (!isValidString(path)) {
-    throw new Error("Local file path is missing.");
+    throw new Error(ERROR_MESSAGES.LOCAL_FILE_PATH_IS_MISSING);
   }
   const value = path.replace(/\\/g, "/");
   if (
     value.startsWith("/") ||
     /^[a-z][a-z0-9+.-]*:/i.test(value)
   ) {
-    throw new Error(`Absolute paths are not permitted: ${path}`);
+    throw new Error(ERROR_MESSAGES.ABSOLUTE_PATHS_ARE_NOT_PERMITTED(path));
   }
   const parts = [];
   for (const part of value.split("/")) {
     if (!part || part === ".") continue;
     if (part === "..") {
       if (parts.length === 0) {
-        throw new Error(`Path outside the selected folder: ${path}`);
+        throw new Error(ERROR_MESSAGES.PATH_OUTSIDE_THE_SELECTED_FOLDER(path));
       }
       parts.pop();
       continue;
@@ -161,7 +153,7 @@ function normalisePath(path) {
     parts.push(part);
   }
   if (parts.length === 0) {
-    throw new Error(`Invalid local file path: ${path}`);
+    throw new Error(ERROR_MESSAGES.INVALID_LOCAL_FILE_PATH(path));
   }
   return parts.join("/");
 }
@@ -184,7 +176,7 @@ function getRelativeFilePath(file) {
 /** Initialises the application configuration */
 export async function loadConfiguration() {
   clearWebsiteConfig();
-  return APPLICATION_CONFIG;
+  return CONFIG_DEFAULTS;
 }
 
 
@@ -199,17 +191,17 @@ export function clearWebsiteConfig() {
 /** Loads a manual or restored configuration and its optional CSV files */
 export async function loadWebsiteConfig(file, lookupFiles = []) {
   if (!file || typeof file.text !== "function") {
-    throw new Error("No configuration file selected.");
+    throw new Error(ERROR_MESSAGES.NO_CONFIGURATION_FILE_SELECTED);
   }
-  if (!/\.json$/i.test(file.name)) {
-    throw new Error("Please select a JSON configuration file.");
+  if (!PARSING.JSON_FILE.test(file.name)) {
+    throw new Error(ERROR_MESSAGES.PLEASE_SELECT_A_JSON_CONFIGURATION_FILE);
   }
   let config;
   try {
     const content = await file.text();
-    config = JSON.parse(content.replace(/^\uFEFF/, ""));
+    config = JSON.parse(content.replace(PARSING.BYTE_ORDER_MARK, ""));
   } catch (error) {
-    throw new Error(`Failed to read configuration: ${error.message}`);
+    throw new Error(ERROR_MESSAGES.FAILED_TO_READ_CONFIGURATION(error.message));
   }
   validateWebsiteConfig(config);
   const files = Array.from(lookupFiles);
@@ -240,7 +232,7 @@ export function getConfigurationName() {
 /** Returns the active website configuration */
 export function getWebsiteConfig() {
   if (!websiteConfig) {
-    throw new Error("No website configuration loaded.");
+    throw new Error(ERROR_MESSAGES.NO_WEBSITE_CONFIGURATION_LOADED);
   }
   return websiteConfig;
 }
@@ -256,7 +248,7 @@ export function getForms() {
 export function getFormConfig(formId) {
   const form = getForms().find((item) => item.id === formId);
   if (!form) {
-    throw new Error(`Form configuration not found: ${formId}`);
+    throw new Error(ERROR_MESSAGES.FORM_CONFIGURATION_NOT_FOUND(formId));
   }
   return form;
 }
@@ -266,7 +258,7 @@ export function getFormConfig(formId) {
 export function getLookupSettings(field = {}) {
   const config = getWebsiteConfig();
   return {
-    ...APPLICATION_CONFIG.lookup,
+    ...CONFIG_DEFAULTS.lookup,
     ...(config.lookup || {}),
     ...field
   };
@@ -278,12 +270,12 @@ export function getWorkflowSettings(formId) {
   const config = getWebsiteConfig();
   const form = getFormConfig(formId);
   const settings = {
-    ...APPLICATION_CONFIG.workflow,
+    ...CONFIG_DEFAULTS.workflow,
     ...(config.workflow || {}),
     ...(form.workflow || {})
   };
   if (!Number.isInteger(settings.default_timeout) || settings.default_timeout <= 0) {
-    settings.default_timeout = APPLICATION_CONFIG.workflow.default_timeout;
+    settings.default_timeout = CONFIG_DEFAULTS.workflow.default_timeout;
   }
   return settings;
 }
@@ -296,14 +288,14 @@ function getLookupPaths(config) {
   for (const form of config.forms) {
     for (const section of form.sections) {
       for (const field of section.fields) {
-        if (field.type !== "lookup") continue;
+        if (field.type !== FIELD_TYPES.LOOKUP) continue;
         const source = field.source ?? config.lookup?.source;
         if (!isValidString(source)) {
-          throw new Error(`Missing lookup source for ${field.id}.`);
+          throw new Error(ERROR_MESSAGES.MISSING_LOOKUP_SOURCE_FOR(field.id));
         }
         const path = normalisePath(source);
-        if (!/\.csv$/i.test(path)) {
-          throw new Error(`Unsupported lookup file type: ${path}`);
+        if (!PARSING.CSV_FILE.test(path)) {
+          throw new Error(ERROR_MESSAGES.UNSUPPORTED_LOOKUP_FILE_TYPE(path));
         }
         paths.add(path);
       }
@@ -317,20 +309,20 @@ function getLookupPaths(config) {
 function collectLookupFiles(files, required) {
   const loadedFiles = new Map();
   for (const file of Array.from(files || [])) {
-    if (!/\.csv$/i.test(file?.name)) continue;
+    if (!PARSING.CSV_FILE.test(file?.name)) continue;
     const path = getRelativeFilePath(file);
     if (!required.has(path)) continue;
     if (loadedFiles.has(path)) {
-      throw new Error(`Duplicate lookup file: ${path}`);
+      throw new Error(ERROR_MESSAGES.DUPLICATE_LOOKUP_FILE(path));
     }
     if (typeof file.text !== "function" || file.size === 0) {
-      throw new Error(`Invalid or empty lookup file: ${path}`);
+      throw new Error(ERROR_MESSAGES.INVALID_OR_EMPTY_LOOKUP_FILE(path));
     }
     loadedFiles.set(path, file);
   }
   const missing = [...required].filter(path => !loadedFiles.has(path));
   if (missing.length) {
-    throw new Error(`Missing lookup files: ${missing.join(", ")}`);
+    throw new Error(ERROR_MESSAGES.MISSING_LOOKUP_FILES(missing.join(", ")));
   }
   return loadedFiles;
 }
@@ -354,12 +346,12 @@ export function loadLookupFiles(files) {
 export function getLookupFile(path) {
   getWebsiteConfig();
   const resolvedPath = normalisePath(path);
-  if (!/\.csv$/i.test(resolvedPath)) {
-    throw new Error(`Unsupported lookup file type: ${resolvedPath}`);
+  if (!PARSING.CSV_FILE.test(resolvedPath)) {
+    throw new Error(ERROR_MESSAGES.UNSUPPORTED_LOOKUP_FILE_TYPE(resolvedPath));
   }
   const file = localFiles.get(resolvedPath);
   if (!file) {
-    throw new Error(`Lookup file not found: ${resolvedPath}`);
+    throw new Error(ERROR_MESSAGES.LOOKUP_FILE_NOT_FOUND(resolvedPath));
   }
   return file;
 }
@@ -370,8 +362,8 @@ export async function readLookupFile(path) {
   const file = getLookupFile(path);
   try {
     const content = await file.text();
-    return content.replace(/^\uFEFF/, "");
+    return content.replace(PARSING.BYTE_ORDER_MARK, "");
   } catch (error) {
-    throw new Error(`Failed to read lookup file ${path}: ${error.message}`);
+    throw new Error(ERROR_MESSAGES.FAILED_TO_READ_LOOKUP_FILE(path, error.message));
   }
 }

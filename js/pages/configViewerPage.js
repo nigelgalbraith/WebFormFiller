@@ -1,4 +1,5 @@
 // IMPORTS
+import "../core/constants.js";
 import { el } from "../core/helpers.js";
 import {
   hasWebsiteConfig,
@@ -6,32 +7,31 @@ import {
 } from "../core/configManager.js";
 
 // CONSTANTS
-const DIALOG_CLASS = "configuration-dialog";
-const HEADER_CLASS = "configuration-dialog-header";
-const CONTENT_CLASS = "configuration-dialog-content";
-const JSON_CLASS = "configuration-json";
-const BUTTON_CLASS = "navigation-button";
-const TITLE_ID = "config-viewer-title";
+const {
+  BUTTON_LABELS,
+  CSS_CLASSES,
+  DIALOG_SETTINGS,
+  DOM_IDS,
+  NAVIGATION_TEXT
+} = globalThis.WebFormFillerConstants;
 
-const PAGE_TITLE = "View Configuration";
-const CLOSE_LABEL = "Close";
-const JSON_INDENT = 4;
 
 // PAGE
 /** Builds the read-only JSON configuration viewer */
 export function buildConfigViewerPage() {
-  const dialog = el("dialog", DIALOG_CLASS);
-  const header = el("div", HEADER_CLASS);
-  const heading = el("h2", "", PAGE_TITLE);
-  const content = el("div", CONTENT_CLASS);
-  const json = el("pre", JSON_CLASS);
-  const closeButton = el("button", BUTTON_CLASS, CLOSE_LABEL);
-  heading.id = TITLE_ID;
+  const dialog = el("dialog", CSS_CLASSES.CONFIG_DIALOG);
+  const header = el("div", CSS_CLASSES.CONFIG_DIALOG_HEADER);
+  const heading = el("h2", "", NAVIGATION_TEXT.CONFIG_VIEWER_TITLE);
+  const content = el("div", CSS_CLASSES.CONFIG_DIALOG_CONTENT);
+  const json = el("pre", CSS_CLASSES.CONFIG_JSON);
+  const closeButton = el("button", CSS_CLASSES.NAVIGATION_BUTTON, BUTTON_LABELS.CLOSE);
+  heading.id = DOM_IDS.CONFIG_VIEWER_TITLE;
   closeButton.type = "button";
-  dialog.setAttribute("aria-labelledby", TITLE_ID);
+  dialog.setAttribute("aria-labelledby", DOM_IDS.CONFIG_VIEWER_TITLE);
   header.append(heading, closeButton);
   content.appendChild(json);
   dialog.append(header, content);
+
 
   // RENDER
   /** Displays the active configuration as formatted JSON */
@@ -39,7 +39,7 @@ export function buildConfigViewerPage() {
     json.textContent = JSON.stringify(
       getWebsiteConfig(),
       null,
-      JSON_INDENT
+      DIALOG_SETTINGS.JSON_INDENT
     );
   }
 
@@ -60,8 +60,6 @@ export function buildConfigViewerPage() {
     }
     json.textContent = "";
   }
-
-
   // EVENTS
   closeButton.addEventListener("click", close);
 
@@ -73,7 +71,5 @@ export function buildConfigViewerPage() {
     close();
     dialog.remove();
   }
-
-
   return { node: dialog, open, close, destroy };
 }

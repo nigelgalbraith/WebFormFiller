@@ -1,4 +1,5 @@
 // IMPORTS
+import "../core/constants.js";
 import { createPageRuntime } from "../core/pageRuntime.js";
 import {
   loadConfiguration,
@@ -17,14 +18,20 @@ import { buildConfigViewerPage } from "./configViewerPage.js";
 import { openConfigHelpPage } from "./configHelpPage.js";
 
 // CONSTANTS
+const {
+  ERROR_MESSAGES,
+  EVENTS,
+  FORM_STATE,
+  STATE_EVENTS,
+  STATE_KEYS,
+  STATUS_MESSAGES,
+  STATUS_SETTINGS,
+  STATUS_TYPES
+} = globalThis.WebFormFillerConstants;
+
+// STATE
 const EXTENSION = globalThis.browser || globalThis.chrome;
 
-const INITIAL_STATE = [
-  ["formId", null],
-  ["targetTab", null],
-  ["tabId", null],
-  ["workflowRunning", false]
-];
 
 // BUILD
 /** Initialises the form page and coordinates its application panes */
@@ -32,7 +39,7 @@ export async function initFormPage() {
   const config = await loadConfiguration();
   const runtime = createPageRuntime({
     pageTitle: config.application.title,
-    initialState: INITIAL_STATE
+    initialState: FORM_STATE.INITIAL
   });
   const { shell, events, state, lifecycle } = runtime;
   const api = { events, state, lifecycle };
@@ -44,10 +51,11 @@ export async function initFormPage() {
   let activeFormId = null;
   let rendering = false;
 
+
   // STATUS
   /** Publishes an application status message */
-  function setStatus(message, type = "info") {
-    events.emit("status:changed", { message, type });
+  function setStatus(message, type = STATUS_SETTINGS.DEFAULT) {
+    events.emit(EVENTS.STATUS_CHANGED, { message, type });
   }
 
 
@@ -55,18 +63,18 @@ export async function initFormPage() {
   function refreshStatus() {
     if (rendering || lifecycle.isDestroyed()) return;
     if (!hasWebsiteConfig()) {
-      setStatus("Load a configuration file.");
+      setStatus(STATUS_MESSAGES.LOAD_CONFIGURATION);
       return;
     }
-    if (!state.get("formId")) {
-      setStatus("Select a form.");
+    if (!state.get(STATE_KEYS.FORM_ID)) {
+      setStatus(STATUS_MESSAGES.SELECT_FORM);
       return;
     }
-    if (!Number.isInteger(state.get("tabId"))) {
-      setStatus("Form loaded. Website not connected.", "warning");
+    if (!Number.isInteger(state.get(STATE_KEYS.TAB_ID))) {
+      setStatus(STATUS_MESSAGES.FORM_DISCONNECTED, STATUS_TYPES.WARNING);
       return;
     }
-    setStatus("Ready", "success");
+    setStatus(STATUS_MESSAGES.READY, STATUS_TYPES.SUCCESS);
   }
 
 
@@ -74,7 +82,7 @@ export async function initFormPage() {
   /** Retrieves the pane containing the requested field */
   function findFieldPane(fieldId) {
     const pane = sectionPanes.find((item) => item.hasField(fieldId));
-    if (!pane) throw new Error(`Field not found: ${fieldId}`);
+    if (!pane) throw new Error(ERROR_MESSAGES.FIELD_NOT_FOUND(fieldId));
     return pane;
   }
 
@@ -107,7 +115,7 @@ export async function initFormPage() {
     for (const pane of sectionPanes) {
       pane.clearForm();
     }
-    events.emit("status:clear");
+    events.emit(EVENTS.STATUS_CLEAR);
   }
 
 
@@ -120,8 +128,6 @@ export async function initFormPage() {
     }
     return valid;
   }
-
-
   // FORM INTERFACE
   /** Provides the shared form operations used by the workflow manager */
   const formApi = {
@@ -131,20 +137,17 @@ export async function initFormPage() {
     clearForm,
     validateForm
   };
-
   // STATIC PANES
   /** Creates the persistent application status pane */
   const statusPane = buildStatusPane({
-    message: "Load a configuration file."
+    message: STATUS_MESSAGES.LOAD_CONFIGURATION
   }, api);
   lifecycle.add(statusPane.destroy);
-
   /** Creates the configuration and form selection pane */
   const selectionPane = buildWebsiteSelectionPane({}, api);
   lifecycle.add(selectionPane.destroy);
   shell.contentHost.appendChild(selectionPane.node);
   shell.contentHost.appendChild(statusPane.node);
-
   // CONFIGURATION PAGES
   /** Creates the configuration inspection dialogs */
   const configViewerPage = buildConfigViewerPage();
@@ -204,17 +207,17 @@ export async function initFormPage() {
     activeConfiguration = configuration;
     activeFormId = formId || null;
     if (!configuration) {
-      setStatus("Load a configuration file.");
+      setStatus(STATUS_MESSAGES.LOAD_CONFIGURATION);
       return;
     }
     if (!formId) {
-      setStatus("Select a form.");
+      setStatus(STATUS_MESSAGES.SELECT_FORM);
       return;
     }
     const pendingPanes = [];
     rendering = true;
     try {
-      setStatus("Loading form...");
+      setStatus(STATUS_MESSAGES.FORM_LOADING);
       const formConfig = getFormConfig(formId);
       for (const section of formConfig.sections) {
         const pane = await buildFormSectionPane(section, {
@@ -250,7 +253,7 @@ export async function initFormPage() {
       destroyFormPanes();
       activeFormId = null;
       rendering = false;
-      setStatus(error.message, "error");
+      setStatus(error.message, STATUS_TYPES.ERROR);
     }
   }
 
@@ -273,7 +276,7 @@ export async function initFormPage() {
     clearLookupCache();
     activeConfiguration = null;
     activeFormId = null;
-    setStatus("Configuration loaded.");
+    setStatus(STATUS_MESSAGES.CONFIGURATION_LOADED);
   }
 
 
@@ -301,55 +304,51 @@ export async function initFormPage() {
 
   /** Updates the connection when the target browser tab is closed */
   function onTabRemoved(tabId) {
-    const targetTab = state.get("targetTab");
+    const targetTab = state.get(STATE_KEYS.TARGET_TAB);
     if (!targetTab || targetTab.id !== tabId) return;
-    state.set("tabId", null);
-    state.set("targetTab", null);
-    setStatus("The target website tab has been closed.", "warning");
+    state.set(STATE_KEYS.TAB_ID, null);
+    state.set(STATE_KEYS.TARGET_TAB, null);
+    setStatus(STATUS_MESSAGES.TARGET_TAB_CLOSED, STATUS_TYPES.WARNING);
   }
-
-
   // SUBSCRIPTIONS
   lifecycle.add(events.on(
-    "configuration:changed",
+    EVENTS.CONFIGURATION_CHANGED,
     onConfigurationChange
   ));
   lifecycle.add(events.on(
-    "lookup:changed",
+    EVENTS.LOOKUP_CHANGED,
     onLookupChange
   ));
   lifecycle.add(events.on(
-    "form:changed",
+    EVENTS.FORM_CHANGED,
     onFormChange
   ));
   lifecycle.add(events.on(
-    "state:changed:workflowRunning",
+    STATE_EVENTS.WORKFLOW_RUNNING_CHANGED,
     onWorkflowChange
   ));
   lifecycle.add(events.on(
-    "state:changed:tabId",
+    STATE_EVENTS.TAB_ID_CHANGED,
     onConnectionChange
   ));
   lifecycle.add(events.on(
-    "navigation:view-config",
+    EVENTS.VIEW_CONFIG,
     configViewerPage.open
   ));
   lifecycle.add(events.on(
-    "navigation:config-overview",
+    EVENTS.CONFIG_OVERVIEW,
     configOverviewPage.open
   ));
   lifecycle.add(events.on(
-    "navigation:config-help",
+    EVENTS.CONFIG_HELP,
     openConfigHelpPage
   ));
-
   if (EXTENSION?.tabs?.onRemoved) {
     EXTENSION.tabs.onRemoved.addListener(onTabRemoved);
     lifecycle.add(function () {
       EXTENSION.tabs.onRemoved.removeListener(onTabRemoved);
     });
   }
-
   // LIFECYCLE
   /** Releases dynamic panes, workflow resources and cached lookup data */
   lifecycle.add(function () {
@@ -360,9 +359,8 @@ export async function initFormPage() {
     activeConfiguration = null;
     activeFormId = null;
   });
-
   // INITIALISE
   /** Initialises the page without a preselected website */
-  await renderForm(state.get("formId"));
+  await renderForm(state.get(STATE_KEYS.FORM_ID));
   return runtime;
 }

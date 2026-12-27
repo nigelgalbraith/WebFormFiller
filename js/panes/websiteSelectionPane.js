@@ -1,43 +1,52 @@
 // IMPORTS
+import "../core/constants.js";
+import { el, renderHostTitle } from "../core/helpers.js";
 import {
-  el,
-  renderHostTitle,
-  sendBackgroundMessage as send
-} from "../core/helpers.js";
-import {
-  loadWebsiteConfig,
   clearWebsiteConfig,
   hasWebsiteConfig,
   getWebsiteConfig,
   getConfigurationName,
   getForms,
-  getLookupFile,
-  getLookupSettings,
-  loadLookupFiles,
-  hasLookupFiles
+  loadLookupFiles
 } from "../core/configManager.js";
+import { isStorageUnlocked, lockStorage } from "../core/storageManager.js";
 import {
-  loadWebsiteSettings,
-  saveWebsiteSettings,
-  removeWebsiteSettings,
-  isStorageUnlocked,
-  lockStorage
-} from "../core/storageManager.js";
+  connectWebsite,
+  detectRememberedWebsite,
+  disconnectWebsite,
+  getConnectedWebsite,
+  loadWebsite,
+  needsLookups,
+  rememberWebsite,
+  restoreWebsite
+} from "../core/websiteManager.js";
 import {
   ensureStorageUnlocked,
   managePassword
 } from "./passwordPane.js";
 
 // CONSTANTS
-const PREFIX = "remembered_website:";
-const HEADER = "webformfiller:v1:header";
-const SESSION_KEY = "webformfiller:v1:key";
+const {
+  BROWSER_SETTINGS,
+  BUTTON_LABELS,
+  CONFIRMATION_MESSAGES,
+  CSS_CLASSES,
+  DOM_IDS,
+  EVENTS,
+  FIELD_TYPES,
+  FORM_LABELS,
+  STATE_EVENTS,
+  STATE_KEYS,
+  STATUS_MESSAGES,
+  STATUS_TYPES,
+  STORAGE
+} = globalThis.WebFormFillerConstants;
 
 
 // BUILD
 /** Creates a standard application button */
 function button(text) {
-  const node = el("button", "form-button", text);
+  const node = el("button", CSS_CLASSES.FORM_BUTTON, text);
   node.type = "button";
   return node;
 }
@@ -45,9 +54,9 @@ function button(text) {
 
 /** Creates a labelled configuration row */
 function row(title, id, ...children) {
-  const node = el("div", "form-row");
-  const label = el(id ? "label" : "span", "form-label", title);
-  const group = el("div", "file-selection");
+  const node = el("div", CSS_CLASSES.FORM_ROW);
+  const label = el(id ? "label" : "span", CSS_CLASSES.FORM_LABEL, title);
+  const group = el("div", CSS_CLASSES.FILE_SELECTION);
   if (id) label.htmlFor = id;
   group.append(...children);
   node.append(label, group);
@@ -59,15 +68,15 @@ function row(title, id, ...children) {
 function fileRow(id, title, caption, folder = false) {
   const input = el("input");
   const pick = button(caption);
-  const status = el("div", "connection-status", "Not selected");
-  input.type = "file";
+  const status = el("div", CSS_CLASSES.CONNECTION_STATUS, FORM_LABELS.NOT_SELECTED);
+  input.type = FIELD_TYPES.FILE;
   input.hidden = true;
   input.id = id;
   if (folder) {
     input.multiple = true;
     input.setAttribute("webkitdirectory", "");
   } else {
-    input.accept = ".json,application/json";
+    input.accept = BROWSER_SETTINGS.CONFIG_FILE_ACCEPT;
   }
   pick.onclick = () => input.click();
   return {
@@ -83,45 +92,45 @@ function fileRow(id, title, caption, folder = false) {
 /** Builds the website configuration and selection pane */
 export function buildWebsiteSelectionPane(settings = {}, api) {
   const { events, state } = api;
-  const host = el("section", "pane pane-host--website-selection");
-  const grid = el("div", "form-grid");
+  const host = el("section", CSS_CLASSES.WEBSITE_SELECTION_PANE);
+  const grid = el("div", CSS_CLASSES.FORM_GRID);
   const json = fileRow(
-    "config-input",
-    "Website Config",
-    "Load Configuration"
+    DOM_IDS.CONFIG_INPUT,
+    FORM_LABELS.WEBSITE_CONFIG,
+    BUTTON_LABELS.LOAD_CONFIGURATION
   );
   const csv = fileRow(
-    "lookup-input",
-    "Lookup Folder",
-    "Select Lookup Folder",
+    DOM_IDS.LOOKUP_INPUT,
+    FORM_LABELS.LOOKUP_FOLDER,
+    BUTTON_LABELS.SELECT_LOOKUP_FOLDER,
     true
   );
-  const select = el("select", "form-select");
-  const selected = el("div", "connection-status");
+  const select = el("select", CSS_CLASSES.FORM_SELECT);
+  const selected = el("div", CSS_CLASSES.CONNECTION_STATUS);
   const remember = el("input");
-  const manage = button("Manage Password");
-  const lock = button("Lock");
-  const retry = button("Unlock");
-  const note = el("div", "connection-status");
-  const connect = button("Connect");
-  const status = el("div", "connection-status");
-  select.id = select.name = "form-select";
-  remember.type = "checkbox";
-  remember.id = "remember-config";
-  status.id = "connection-status";
+  const manage = button(BUTTON_LABELS.MANAGE_PASSWORD);
+  const lock = button(BUTTON_LABELS.LOCK);
+  const retry = button(BUTTON_LABELS.UNLOCK);
+  const note = el("div", CSS_CLASSES.CONNECTION_STATUS);
+  const connect = button(BUTTON_LABELS.CONNECT);
+  const status = el("div", CSS_CLASSES.CONNECTION_STATUS);
+  select.id = select.name = DOM_IDS.FORM_SELECT;
+  remember.type = FIELD_TYPES.CHECKBOX;
+  remember.id = DOM_IDS.REMEMBER_CONFIG;
+  status.id = DOM_IDS.CONNECTION_STATUS;
   for (const item of [note, selected, status]) {
     item.setAttribute("role", "status");
   }
-  renderHostTitle(host, settings.title || "Configuration");
-  const formRow = row("Form", select.id, select, selected);
+  renderHostTitle(host, settings.title || FORM_LABELS.CONFIGURATION_PANE_TITLE);
+  const formRow = row(FORM_LABELS.FORM, select.id, select, selected);
   grid.append(
     json.node,
     csv.node,
-    row("Configuration Lock", "", lock, retry, note),
-    row("Master Password", "", manage),
+    row(FORM_LABELS.CONFIGURATION_LOCK, "", lock, retry, note),
+    row(FORM_LABELS.MASTER_PASSWORD, "", manage),
     formRow,
-    row("Connection", "", status, connect),
-    row("Remember Config", remember.id, remember)
+    row(FORM_LABELS.CONNECTION, "", status, connect),
+    row(FORM_LABELS.REMEMBER_CONFIG, remember.id, remember)
   );
   host.appendChild(grid);
   let busy = false;
@@ -134,22 +143,13 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
   let version = 0;
   let refreshId = 0;
 
+
   // CONTROLS
-  /** Checks for lookup fields across all forms */
-  function needsLookups() {
-    return hasWebsiteConfig() && getForms().some(
-      form => form.sections.some(
-        section => section.fields.some(field => field.type === "lookup")
-      )
-    );
-  }
-
-
   /** Updates control availability and lookup visibility */
   function controls() {
-    const disabled = busy || !!state.get("workflowRunning");
+    const disabled = busy || !!state.get(STATE_KEYS.WORKFLOW_RUNNING);
     const ready = hasWebsiteConfig();
-    const connected = Number.isInteger(state.get("tabId"));
+    const connected = Number.isInteger(state.get(STATE_KEYS.TAB_ID));
     const lookup = needsLookups();
     json.input.disabled = json.pick.disabled = disabled;
     csv.node.hidden = !lookup;
@@ -163,16 +163,16 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
     retry.hidden = !locked;
     retry.disabled = disabled || !locked;
     note.textContent = locked
-      ? "Configuration locked"
+      ? STATUS_MESSAGES.CONFIGURATION_LOCKED
       : !ready
-        ? "No configuration loaded"
+        ? STATUS_MESSAGES.NO_CONFIGURATION
         : !saved
-          ? "Configuration not remembered"
+          ? STATUS_MESSAGES.CONFIGURATION_NOT_REMEMBERED
           : restored
-            ? "Restored from encrypted storage"
-            : "Saved to encrypted storage";
+            ? STATUS_MESSAGES.CONFIGURATION_RESTORED
+            : STATUS_MESSAGES.CONFIG_SAVED;
     if (pendingLookup) {
-      note.textContent = "Select a lookup folder to update the saved configuration.";
+      note.textContent = STATUS_MESSAGES.LOOKUP_UPDATE_REQUIRED;
     }
     select.disabled = disabled || !connected || !ready;
     connect.hidden = !ready || connected;
@@ -186,10 +186,10 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
     const form = hasWebsiteConfig() &&
       getForms().find(item => item.id === formId);
     selected.textContent = form
-      ? form.name + " selected"
-      : "Not selected";
-    state.set("formId", formId);
-    events.emit("form:changed", {
+      ? STATUS_MESSAGES.FORM_SELECTED(form.name)
+      : FORM_LABELS.NOT_SELECTED;
+    state.set(STATE_KEYS.FORM_ID, formId);
+    events.emit(EVENTS.FORM_CHANGED, {
       formId
     });
   }
@@ -203,23 +203,23 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
     const forms = config ? getForms() : [];
     json.status.textContent = config
       ? getConfigurationName()
-      : "Not selected";
+      : FORM_LABELS.NOT_SELECTED;
     csv.status.textContent = count
-      ? count + " CSV file(s)"
-      : "Not selected";
+      ? STATUS_MESSAGES.CSV_FILE_COUNT(count)
+      : FORM_LABELS.NOT_SELECTED;
     formRow.hidden = forms.length < 2;
     select.replaceChildren();
     if (forms.length !== 1) {
-      select.add(new Option("Select a form", ""));
+      select.add(new Option(FORM_LABELS.SELECT_FORM, ""));
     }
     for (const form of forms) {
       select.add(new Option(form.name, form.id));
     }
-    events.emit("configuration:changed", {
+    events.emit(EVENTS.CONFIGURATION_CHANGED, {
       configuration: config
     });
     if (count) {
-      events.emit("lookup:changed", {
+      events.emit(EVENTS.LOOKUP_CHANGED, {
         count
       });
     }
@@ -229,24 +229,24 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
 
   /** Updates the current website connection status */
   function connection() {
-    const tab = state.get("targetTab");
+    const tab = state.get(STATE_KEYS.TARGET_TAB);
     const ready = hasWebsiteConfig();
     const ok = ready && Number.isInteger(tab?.id);
-    state.set("tabId", ok ? tab.id : null);
-    status.className = "connection-status " +
-      (ok ? "connected" : "disconnected");
+    state.set(STATE_KEYS.TAB_ID, ok ? tab.id : null);
+    status.className = CSS_CLASSES.CONNECTION_STATUS + " " +
+      (ok ? CSS_CLASSES.CONNECTED : CSS_CLASSES.DISCONNECTED);
     status.textContent = ok
-      ? "Connected to " + new URL(tab.url).hostname
+      ? STATUS_MESSAGES.CONNECTED_TO(new URL(tab.url).hostname)
       : ready
-        ? "Not connected"
-        : "No configuration loaded";
+        ? STATUS_MESSAGES.NOT_CONNECTED
+        : STATUS_MESSAGES.NO_CONFIGURATION;
     controls();
   }
 
 
   /** Runs an operation while preventing conflicting user actions */
   async function run(action) {
-    if (busy || destroyed || state.get("workflowRunning")) return;
+    if (busy || destroyed || state.get(STATE_KEYS.WORKFLOW_RUNNING)) return;
     const current = version;
     busy = true;
     refreshId++;
@@ -255,9 +255,9 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
       await action(() => !destroyed && version === current);
     } catch (error) {
       if (!destroyed && current === version) {
-        events.emit("status:changed", {
+        events.emit(EVENTS.STATUS_CHANGED, {
           message: error.message,
-          type: "error"
+          type: STATUS_TYPES.ERROR
         });
       }
     } finally {
@@ -270,28 +270,15 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
   // CONNECTION
   /** Establishes an automatic or manually authorised website connection */
   async function attach(active, automatic, request = false) {
-    const websiteConfig = getWebsiteConfig();
-    const site = new URL(websiteConfig.url).origin;
-    const permission = {
-      origins: [site + "/*"]
-    };
-    const granted = request
-      ? await browser.permissions.request(permission)
-      : await browser.permissions.contains(permission);
-    if (!active()) return;
-    if (!granted) {
-      status.textContent = "Website access required. Click Connect.";
+    const result = await connectWebsite(active, { automatic, request });
+    if (!active() || !result) return;
+    if (!result.granted) {
+      status.textContent = STATUS_MESSAGES.WEBSITE_ACCESS_REQUIRED;
       return;
     }
-    const response = await send({
-      type: "target:connect",
-      websiteConfig,
-      automatic
-    });
-    if (!active()) return;
-    state.set("targetTab", response.targetTab || null);
-    if (!response.targetTab) {
-      status.textContent = "Click Connect to open the configured page.";
+    state.set(STATE_KEYS.TARGET_TAB, result.targetTab);
+    if (!result.targetTab) {
+      status.textContent = STATUS_MESSAGES.OPEN_CONFIGURED_PAGE;
     }
   }
 
@@ -302,21 +289,19 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
       busy ||
       destroyed ||
       !hasWebsiteConfig() ||
-      state.get("workflowRunning")
+      state.get(STATE_KEYS.WORKFLOW_RUNNING)
     ) {
       return;
     }
     const id = ++refreshId;
     try {
-      const response = await send({
-        type: "target:get"
-      });
+      const tab = await getConnectedWebsite();
       if (id === refreshId) {
-        state.set("targetTab", response.targetTab || null);
+        state.set(STATE_KEYS.TARGET_TAB, tab);
       }
     } catch (error) {
       if (id !== refreshId) return;
-      state.set("targetTab", null);
+      state.set(STATE_KEYS.TARGET_TAB, null);
       status.textContent = error.message;
     }
   }
@@ -325,14 +310,9 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
   // REMEMBERED SETTINGS
   /** Encrypts or removes the current website configuration and lookups */
   async function persist(active, enable) {
-    const url = getWebsiteConfig().url;
     if (!await ensureStorageUnlocked(enable) || !active()) return;
     unlocked = true;
-    if (enable) {
-      await saveWebsiteSettings(url, hasLookupFiles());
-    } else {
-      await removeWebsiteSettings(url);
-    }
+    await rememberWebsite(enable);
     if (!active()) return;
     pendingLookup = false;
     saved = enable;
@@ -340,49 +320,15 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
   }
 
 
-  /** Collects the active CSV files before replacing a configuration */
-  function currentLookups() {
-    const files = new Set();
-    for (const form of getForms()) {
-      for (const section of form.sections) {
-        for (const field of section.fields) {
-          if (field.type !== "lookup") continue;
-          files.add(getLookupFile(getLookupSettings(field).source));
-        }
-      }
-    }
-    return Array.from(files);
-  }
-
-
-  /** Loads a manually selected or automatically restored configuration */
-  async function load(active, file, files = [], automatic = false) {
-    const previous = !automatic && hasWebsiteConfig()
-      ? new URL(getWebsiteConfig().url).origin
-      : null;
-    const existing = previous && hasLookupFiles() ? currentLookups() : [];
-    await send({
-      type: "target:disconnect"
-    });
-    if (!active()) return;
-    state.set("targetTab", null);
-    const config = await loadWebsiteConfig(file, files);
-    if (!active()) {
-      clearWebsiteConfig();
-      return;
-    }
-    const sameSite = previous === new URL(config.url).origin;
+  /** Displays the loaded configuration and updates its connection */
+  async function displayWebsite(active, result, automatic) {
+    const { sameSite, count, warning } = result;
     const rememberSite = sameSite && saved;
-    let count = files.length;
-    if (sameSite && existing.length) {
-      try {
-        count = loadLookupFiles(existing);
-      } catch (error) {
-        events.emit("status:changed", {
-          message: error.message + " Select the lookup folder again.",
-          type: "warning"
-        });
-      }
+    if (warning) {
+      events.emit(EVENTS.STATUS_CHANGED, {
+        message: STATUS_MESSAGES.RESELECT_LOOKUP(warning),
+        type: STATUS_TYPES.WARNING
+      });
     }
     restoreUrl = null;
     pendingLookup = rememberSite && !count && needsLookups();
@@ -398,44 +344,41 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
   }
 
 
+  /** Replaces the configuration selected by the user */
+  async function load(active, file) {
+    await disconnectWebsite();
+    if (!active()) return;
+    state.set(STATE_KEYS.TARGET_TAB, null);
+    const result = await loadWebsite(active, file);
+    if (active() && result) await displayWebsite(active, result, false);
+  }
+
+
   /** Unlocks and restores a remembered website configuration */
   async function restore(active) {
     const url = restoreUrl;
-    if (!url || !await ensureStorageUnlocked() || !active()) {
-      return;
-    }
+    if (!url || !await ensureStorageUnlocked() || !active()) return;
     unlocked = true;
-    const data = await loadWebsiteSettings(url);
+    const result = await restoreWebsite(active, url);
     if (!active()) return;
-    if (!data) {
+    if (!result) {
       restoreUrl = null;
       return;
     }
-    await load(
-      active,
-      data.configFile,
-      data.lookupFiles,
-      true
-    );
+    await displayWebsite(active, result, true);
   }
 
 
   /** Detects the originating website and checks for remembered settings */
   async function initialise(active) {
-    await send({
-      type: "target:disconnect"
-    });
-    const { sourceTab } = await send({
-      type: "source:get"
-    });
+    await disconnectWebsite();
+    if (!active()) return;
     const open = await isStorageUnlocked();
     if (!active()) return;
     unlocked = open;
-    if (!sourceTab) return;
-    const key = PREFIX + new URL(sourceTab.url).origin;
-    const stored = await browser.storage.local.get(key);
-    if (!active() || stored[key] === undefined) return;
-    restoreUrl = sourceTab.url;
+    const url = await detectRememberedWebsite();
+    if (!active() || !url) return;
+    restoreUrl = url;
     await restore(active);
   }
 
@@ -452,15 +395,13 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
     unlocked = saved = restored = pendingLookup = false;
     json.input.value = csv.input.value = "";
     clearWebsiteConfig();
-    state.set("targetTab", null);
+    state.set(STATE_KEYS.TARGET_TAB, null);
     render();
     controls();
-    send({
-      type: "target:disconnect"
-    }).catch(error => {
-      events.emit("status:changed", {
+    disconnectWebsite().catch(error => {
+      events.emit(EVENTS.STATUS_CHANGED, {
         message: error.message,
-        type: "error"
+        type: STATUS_TYPES.ERROR
       });
     });
   }
@@ -470,14 +411,14 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
   function storageChanged(changes, area) {
     if (
       area === "local" &&
-      changes[HEADER] &&
-      changes[HEADER].newValue === undefined
+      changes[STORAGE.HEADER] &&
+      changes[STORAGE.HEADER].newValue === undefined
     ) {
       clearLocked(true);
       return;
     }
-    if (area !== "session" || !changes[SESSION_KEY]) return;
-    if (!changes[SESSION_KEY].newValue) {
+    if (area !== "session" || !changes[STORAGE.SESSION_KEY]) return;
+    if (!changes[STORAGE.SESSION_KEY].newValue) {
       clearLocked();
     } else {
       unlocked = true;
@@ -504,8 +445,8 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
     if (!files.length) return;
     run(async active => {
       const count = loadLookupFiles(files);
-      csv.status.textContent = count + " CSV file(s)";
-      events.emit("lookup:changed", {
+      csv.status.textContent = STATUS_MESSAGES.CSV_FILE_COUNT(count);
+      events.emit(EVENTS.LOOKUP_CHANGED, {
         count
       });
       selection();
@@ -527,9 +468,9 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
   manage.onclick = () => run(async active => {
     const changed = await managePassword();
     if (active() && changed) {
-      events.emit("status:changed", {
-        message: "Password settings updated.",
-        type: "success"
+      events.emit(EVENTS.STATUS_CHANGED, {
+        message: STATUS_MESSAGES.PASSWORD_UPDATED,
+        type: STATUS_TYPES.SUCCESS
       });
     }
   });
@@ -538,7 +479,7 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
   /** Locks encrypted settings for the browser session */
   lock.onclick = () => run(async active => {
     if (!window.confirm(
-      "Lock all Web Form Filler tabs? Unsaved form entries will be cleared."
+      CONFIRMATION_MESSAGES.LOCK_CONFIRM
     )) return;
     await lockStorage();
     if (active()) clearLocked();
@@ -561,18 +502,18 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
 
   /** Updates the connection when the target tab changes */
   const offTab = events.on(
-    "state:changed:targetTab",
+    STATE_EVENTS.TARGET_TAB_CHANGED,
     connection
   );
 
 
   /** Updates controls when a workflow starts or finishes */
   const offWorkflow = events.on(
-    "state:changed:workflowRunning",
+    STATE_EVENTS.WORKFLOW_RUNNING_CHANGED,
     () => {
       refreshId++;
       controls();
-      if (!state.get("workflowRunning")) {
+      if (!state.get(STATE_KEYS.WORKFLOW_RUNNING)) {
         refresh();
       }
     }
@@ -582,7 +523,7 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
   /** Refreshes the connection when the website changes */
   function updated(id, change) {
     if (
-      id === state.get("tabId") &&
+      id === state.get(STATE_KEYS.TAB_ID) &&
       (change.url || change.status === "complete")
     ) {
       refresh();

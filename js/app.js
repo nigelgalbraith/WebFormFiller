@@ -1,22 +1,26 @@
 // IMPORTS
-import { initFormPage } from "./pages/formPage.js";
+import "./core/constants.js";
 import { el, clearHost } from "./core/helpers.js";
+import { isBuilderPage } from "./panes/navigationPane.js";
 
-// STATE
-const APP_ROOT_ID = "app";
-const APP_CLASS = "app";
-const PANE_CLASS = "pane";
-const ERROR_CLASS = "status-message error";
-const LOADING_CLASS = "status-message info";
+// CONSTANTS
+const {
+  APPLICATION,
+  COMBINED_CLASSES,
+  CSS_CLASSES,
+  ERROR_MESSAGES,
+  STATUS_MESSAGES
+} = globalThis.WebFormFillerConstants;
+
 
 // BUILD
 /** Displays a temporary application message during initialisation */
 function showApplicationMessage(message, className) {
-  const root = document.getElementById(APP_ROOT_ID);
-  if (!root) throw new Error("Missing application root.");
+  const root = document.getElementById(APPLICATION.ROOT_ID);
+  if (!root) throw new Error(ERROR_MESSAGES.MISSING_APPLICATION_ROOT);
   clearHost(root);
-  const container = el("div", APP_CLASS);
-  const pane = el("section", PANE_CLASS);
+  const container = el("div", CSS_CLASSES.APP);
+  const pane = el("section", CSS_CLASSES.PANE);
   const status = el("div", className, message);
   status.setAttribute("role", "status");
   status.setAttribute("aria-live", "polite");
@@ -27,15 +31,21 @@ function showApplicationMessage(message, className) {
 
 
 // INITIALISE
-/** Initialises the application and handles startup errors */
+/** Loads only the requested page and defaults to Form Filler */
 async function initApp() {
   try {
-    showApplicationMessage("Loading application...", LOADING_CLASS);
-    await initFormPage();
+    showApplicationMessage(STATUS_MESSAGES.APPLICATION_LOADING, COMBINED_CLASSES.STARTUP_LOADING);
+    if (isBuilderPage()) {
+      const { initConfigBuilderPage } = await import("./pages/configBuilderPage.js");
+      await initConfigBuilderPage();
+    } else {
+      const { initFormPage } = await import("./pages/formPage.js");
+      await initFormPage();
+    }
   } catch (error) {
     showApplicationMessage(
-      `Application initialisation failed: ${error.message}`,
-      ERROR_CLASS
+      STATUS_MESSAGES.APPLICATION_FAILURE(error.message),
+      COMBINED_CLASSES.STARTUP_ERROR
     );
   }
 }

@@ -1,20 +1,14 @@
 // IMPORTS
+import "../core/constants.js";
 import { el, renderHostTitle } from "../core/helpers.js";
 
 // CONSTANTS
-const PANE_CLASS = "pane pane-host--button-action";
-const TABLE_CLASS = "overview-table";
-const FORM_TITLE_CLASS = "overview-form-title";
-const BUTTON_TITLE_CLASS = "overview-field-title";
+const {
+  CONFIRMATION_MESSAGES,
+  CSS_CLASSES,
+  OVERVIEW_TEXT
+} = globalThis.WebFormFillerConstants;
 
-const PANE_TITLE = "Button Actions";
-const COLUMN_HEADINGS = [
-  "Step",
-  "Action",
-  "Settings"
-];
-const EMPTY_MESSAGE = "No workflow buttons configured.";
-const DEFAULT_SETTINGS = "—";
 
 // BUILD
 /** Formats additional workflow step settings */
@@ -27,17 +21,17 @@ function formatStepSettings(step) {
         : JSON.stringify(value);
       return `${key}: ${formatted}`;
     });
-  return settings.join("\n") || DEFAULT_SETTINGS;
+  return settings.join("\n") || OVERVIEW_TEXT.EMPTY_SETTINGS;
 }
 
 
 /** Creates a table containing a button's workflow steps */
 function createActionTable(steps) {
-  const table = el("table", TABLE_CLASS);
+  const table = el("table", CSS_CLASSES.OVERVIEW_TABLE);
   const head = el("thead");
   const body = el("tbody");
   const headerRow = el("tr");
-  for (const heading of COLUMN_HEADINGS) {
+  for (const heading of OVERVIEW_TEXT.BUTTON_ACTION_COLUMN_HEADINGS) {
     const cell = el("th", "", heading);
     cell.scope = "col";
     headerRow.appendChild(cell);
@@ -59,36 +53,36 @@ function createActionTable(steps) {
 // PANE
 /** Builds a read-only overview of configured workflow buttons */
 export function buildButtonActionPane(settings = {}) {
-  const host = el("section", PANE_CLASS);
+  const host = el("section", CSS_CLASSES.BUTTON_ACTION_PANE);
   const forms = settings.forms || [];
-  renderHostTitle(host, PANE_TITLE);
+  renderHostTitle(host, OVERVIEW_TEXT.BUTTON_ACTION_PANE_TITLE);
   for (const form of forms) {
     if (forms.length > 1) {
       host.appendChild(
-        el("h3", FORM_TITLE_CLASS, form.name)
+        el("h3", CSS_CLASSES.OVERVIEW_FORM_TITLE, form.name)
       );
     }
     if (!form.buttons?.length) {
-      host.appendChild(el("p", "", EMPTY_MESSAGE));
+      host.appendChild(el("p", "", OVERVIEW_TEXT.EMPTY_BUTTON_ACTION_MESSAGE));
       continue;
     }
     for (const button of form.buttons) {
       host.appendChild(
-        el("h4", BUTTON_TITLE_CLASS, button.label)
+        el("h4", CSS_CLASSES.OVERVIEW_FIELD_TITLE, button.label)
       );
       if (button.description) {
         host.appendChild(el("p", "", button.description));
       }
       if (button.confirm) {
         host.appendChild(el("p", "",
-          button.confirm_message || "Confirmation required."
+          button.confirm_message || CONFIRMATION_MESSAGES.CONFIRMATION_REQUIRED
         ));
       }
       host.appendChild(createActionTable(button.steps || []));
     }
   }
   if (!forms.length) {
-    host.appendChild(el("p", "", EMPTY_MESSAGE));
+    host.appendChild(el("p", "", OVERVIEW_TEXT.EMPTY_BUTTON_ACTION_MESSAGE));
   }
 
 
@@ -97,7 +91,5 @@ export function buildButtonActionPane(settings = {}) {
   function destroy() {
     host.remove();
   }
-
-
   return { node: host, destroy };
 }

@@ -1,4 +1,5 @@
 // IMPORTS
+import "../core/constants.js";
 import { el } from "../core/helpers.js";
 import { hasWebsiteConfig, getForms } from "../core/configManager.js";
 import { buildFieldMappingPane } from "../panes/fieldMappingPane.js";
@@ -6,29 +7,29 @@ import { buildLookupOverviewPane } from "../panes/lookupOverviewPane.js";
 import { buildButtonActionPane } from "../panes/buttonActionPane.js";
 
 // CONSTANTS
-const DIALOG_CLASS = "configuration-dialog";
-const HEADER_CLASS = "configuration-dialog-header";
-const CONTENT_CLASS = "configuration-dialog-content";
-const BUTTON_CLASS = "navigation-button";
-const TITLE_ID = "config-overview-title";
+const {
+  BUTTON_LABELS,
+  CSS_CLASSES,
+  DOM_IDS,
+  NAVIGATION_TEXT
+} = globalThis.WebFormFillerConstants;
 
-const PAGE_TITLE = "Config Overview";
-const CLOSE_LABEL = "Close";
 
 // PAGE
 /** Builds the configuration overview page */
 export function buildConfigOverviewPage() {
-  const dialog = el("dialog", DIALOG_CLASS);
-  const header = el("div", HEADER_CLASS);
-  const heading = el("h2", "", PAGE_TITLE);
-  const content = el("div", CONTENT_CLASS);
-  const closeButton = el("button", BUTTON_CLASS, CLOSE_LABEL);
+  const dialog = el("dialog", CSS_CLASSES.CONFIG_DIALOG);
+  const header = el("div", CSS_CLASSES.CONFIG_DIALOG_HEADER);
+  const heading = el("h2", "", NAVIGATION_TEXT.CONFIG_OVERVIEW_TITLE);
+  const content = el("div", CSS_CLASSES.CONFIG_DIALOG_CONTENT);
+  const closeButton = el("button", CSS_CLASSES.NAVIGATION_BUTTON, BUTTON_LABELS.CLOSE);
   const panes = [];
-  heading.id = TITLE_ID;
+  heading.id = DOM_IDS.CONFIG_OVERVIEW_TITLE;
   closeButton.type = "button";
-  dialog.setAttribute("aria-labelledby", TITLE_ID);
+  dialog.setAttribute("aria-labelledby", DOM_IDS.CONFIG_OVERVIEW_TITLE);
   header.append(heading, closeButton);
   dialog.append(header, content);
+
 
   // CLEANUP
   /** Removes existing configuration overview panes */
@@ -75,8 +76,6 @@ export function buildConfigOverviewPage() {
     }
     clearPanes();
   }
-
-
   // EVENTS
   closeButton.addEventListener("click", close);
 
@@ -88,7 +87,5 @@ export function buildConfigOverviewPage() {
     close();
     dialog.remove();
   }
-
-
   return { node: dialog, open, close, destroy };
 }

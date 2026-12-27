@@ -1,28 +1,10 @@
 // IMPORTS
+import "../core/constants.js";
 import { NOOP_PANE, el } from "../core/helpers.js";
 
-// STATE
-const FOOTER_CLASS = "footer";
-const FOOTER_ICONS_CLASS = "footer-icons";
-const FOOTER_LINKS = [
-  {
-    href: "mailto:nigel.galbraith@proton.me",
-    label: "Email",
-    icon: "images/icons/optimized/email.png"
-  },
-  {
-    href: "https://github.com/nigelgalbraith/",
-    label: "GitHub",
-    icon: "images/icons/optimized/github.png",
-    external: true
-  },
-  {
-    href: "https://www.linkedin.com/in/nigel-galbraith/",
-    label: "LinkedIn",
-    icon: "images/icons/optimized/linkedin.png",
-    external: true
-  }
-];
+// CONSTANTS
+const { CSS_CLASSES, FOOTER } = globalThis.WebFormFillerConstants;
+
 
 // BUILD
 /** Builds one footer icon link */
@@ -45,12 +27,12 @@ function buildFooterLink(item) {
 /** Builds the footer pane */
 export function buildFooterPane() {
   const footer = document.createElement("footer");
-  footer.className = FOOTER_CLASS;
-  const icons = el("div", FOOTER_ICONS_CLASS);
-  FOOTER_LINKS.forEach(function (item) {
+  footer.className = CSS_CLASSES.FOOTER;
+  const icons = el("div", CSS_CLASSES.FOOTER_ICONS);
+  FOOTER.LINKS.forEach(function (item) {
     icons.appendChild(buildFooterLink(item));
   });
   footer.appendChild(icons);
-  footer.appendChild(el("p", "", "\u00a9 " + new Date().getFullYear() + " Nigel Galbraith"));
+  footer.appendChild(el("p", "", FOOTER.COPYRIGHT(new Date().getFullYear())));
   return { node: footer, destroy: NOOP_PANE.destroy };
 }

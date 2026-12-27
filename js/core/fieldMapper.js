@@ -1,17 +1,17 @@
 // IMPORTS
+import "./constants.js";
 import { isValidString, isEmptyValue } from "./helpers.js";
 import { getFormConfig, getWorkflowSettings } from "./configManager.js";
 
 // CONSTANTS
-const PLACEHOLDER_PATTERN = /\{([^{}]+)\}/g;
-const SINGLE_FIELD_PATTERN = /^\{([^{}]+)\}$/;
+const { ERROR_MESSAGES, PARSING } = globalThis.WebFormFillerConstants;
 
 
 // VALUES
 /** Retrieves a field value using its configuration ID */
 function getValue(fieldId, values) {
   if (!Object.prototype.hasOwnProperty.call(values, fieldId)) {
-    throw new Error(`Unknown field reference: ${fieldId}`);
+    throw new Error(ERROR_MESSAGES.UNKNOWN_FIELD_REFERENCE(fieldId));
   }
   return values[fieldId] ?? "";
 }
@@ -20,13 +20,13 @@ function getValue(fieldId, values) {
 /** Resolves configured placeholders while preserving single field data types */
 export function resolveValue(template, values) {
   if (typeof template !== "string") {
-    throw new Error("Mapping value must be a string.");
+    throw new Error(ERROR_MESSAGES.MAPPING_VALUE_MUST_BE_A_STRING);
   }
-  const singleField = template.match(SINGLE_FIELD_PATTERN);
+  const singleField = template.match(PARSING.SINGLE_FIELD);
   if (singleField) {
     return getValue(singleField[1], values);
   }
-  const result = template.replace(PLACEHOLDER_PATTERN, function (match, fieldId) {
+  const result = template.replace(PARSING.PLACEHOLDER, function (match, fieldId) {
     return String(getValue(fieldId, values));
   });
   return result.trim();
@@ -37,17 +37,17 @@ export function resolveValue(template, values) {
 /** Validates an individual field mapping definition */
 function validateMapping(mapping) {
   if (!mapping || typeof mapping !== "object") {
-    throw new Error("Invalid field mapping.");
+    throw new Error(ERROR_MESSAGES.INVALID_FIELD_MAPPING);
   }
   if (!isValidString(mapping.value)) {
-    throw new Error("Mapping value is missing.");
+    throw new Error(ERROR_MESSAGES.MAPPING_VALUE_IS_MISSING);
   }
   if (!Array.isArray(mapping.targets) || !mapping.targets.length) {
-    throw new Error(`Missing targets for mapping: ${mapping.value}`);
+    throw new Error(ERROR_MESSAGES.MISSING_TARGETS_FOR_MAPPING(mapping.value));
   }
   for (const target of mapping.targets) {
     if (!isValidString(target)) {
-      throw new Error(`Invalid target for mapping: ${mapping.value}`);
+      throw new Error(ERROR_MESSAGES.INVALID_TARGET_FOR_MAPPING(mapping.value));
     }
   }
 }
@@ -72,7 +72,7 @@ function createMappingInstructions(mapping, values, overwriteExisting, skipEmpty
 /** Builds destination instructions and rejects conflicting mappings */
 export function buildMappings(mappings, values, overwriteExisting = false, skipEmptyValues = true) {
   if (!Array.isArray(mappings)) {
-    throw new Error("Invalid field mappings configuration.");
+    throw new Error(ERROR_MESSAGES.INVALID_FIELD_MAPPINGS_CONFIGURATION);
   }
   const instructions = new Map();
   for (const mapping of mappings) {
@@ -85,7 +85,7 @@ export function buildMappings(mappings, values, overwriteExisting = false, skipE
     for (const instruction of mappingInstructions) {
       const existing = instructions.get(instruction.selector);
       if (existing && existing.value !== instruction.value) {
-        throw new Error(`Conflicting mappings for selector: ${instruction.selector}`);
+        throw new Error(ERROR_MESSAGES.CONFLICTING_MAPPINGS_FOR_SELECTOR(instruction.selector));
       }
       instructions.set(instruction.selector, instruction);
     }
@@ -99,7 +99,7 @@ export function mapForm(formId, values, group = undefined) {
   const formConfig = getFormConfig(formId);
   const workflowSettings = getWorkflowSettings(formId);
   if (group !== undefined && !isValidString(group)) {
-    throw new Error("Invalid mapping group.");
+    throw new Error(ERROR_MESSAGES.INVALID_MAPPING_GROUP);
   }
   const mappings = group === undefined
     ? formConfig.mappings
@@ -107,7 +107,7 @@ export function mapForm(formId, values, group = undefined) {
         (mapping) => mapping.group === group
       );
   if (group !== undefined && mappings.length === 0) {
-    throw new Error(`No mappings found for group: ${group}`);
+    throw new Error(ERROR_MESSAGES.NO_MAPPINGS_FOUND_FOR_GROUP(group));
   }
   return buildMappings(
     mappings,

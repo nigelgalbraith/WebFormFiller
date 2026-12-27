@@ -1,28 +1,31 @@
 // IMPORTS
+import "./constants.js";
 import { el } from "./helpers.js";
 
 // CONSTANTS
-const APP_CLASS = "app";
-const HEADER_CLASS = "header-centered";
-const MAIN_CLASS = "split";
-const MAIN_ID = "root";
-const PAGE_TITLE_ID = "pageTitle";
+const {
+  APPLICATION,
+  CSS_CLASSES,
+  DOM_IDS,
+  ERROR_MESSAGES
+} = globalThis.WebFormFillerConstants;
+
 
 // BUILD
 /** Builds the application shell and mounts it into the app root */
 export function buildAppShell({ pageTitle }) {
-  const appRoot = el("div", APP_CLASS);
-  const header = el("header", HEADER_CLASS);
+  const appRoot = el("div", CSS_CLASSES.APP);
+  const header = el("header", CSS_CLASSES.APP_HEADER);
   const heading = el("h1", "", pageTitle || document.title);
-  heading.id = PAGE_TITLE_ID;
+  heading.id = DOM_IDS.PAGE_TITLE;
   document.title = heading.textContent;
   header.appendChild(heading);
-  const main = el("main", MAIN_CLASS);
-  main.id = MAIN_ID;
+  const main = el("main", CSS_CLASSES.APP_MAIN);
+  main.id = DOM_IDS.APP_MAIN;
   appRoot.appendChild(header);
   appRoot.appendChild(main);
-  const root = document.getElementById("app");
-  if (!root) throw new Error("Missing #app root");
+  const root = document.getElementById(APPLICATION.ROOT_ID);
+  if (!root) throw new Error(ERROR_MESSAGES.MISSING_APP_ROOT);
   root.replaceChildren(appRoot);
   return { appRoot, header, main, contentHost: main };
 }

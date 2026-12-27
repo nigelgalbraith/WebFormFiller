@@ -1,4 +1,14 @@
 // IMPORTS
+import "./constants.js";
+import {
+  encode,
+  decode,
+  random,
+  importKey,
+  encrypt,
+  decrypt,
+  derive
+} from "./encryptionManager.js";
 import {
   getConfigurationName,
   getLookupFile,
@@ -7,149 +17,56 @@ import {
 } from "./configManager.js";
 
 // CONSTANTS
-export const MIN_PASSWORD_LENGTH = 12;
+const {
+  BROWSER_SETTINGS,
+  ENCRYPTION,
+  ERROR_MESSAGES,
+  FIELD_TYPES,
+  PARSING,
+  PASSWORD,
+  STORAGE
+} = globalThis.WebFormFillerConstants;
+
+// STATE
 const { local, session } = browser.storage;
-const HEADER = "webformfiller:v1:header";
-const SESSION_KEY = "webformfiller:v1:key";
-const KEY_PREFIX = "remembered_website:";
-const PASSWORD = HEADER + ":password";
-const RECOVERY = HEADER + ":recovery";
-const encoder = new TextEncoder();
-const decoder = new TextDecoder();
 
 
-// ENCODING
-/** Converts binary data to Base64 for extension storage */
-function encode(bytes) {
-  let text = "";
-  for (let i = 0; i < bytes.length; i += 8192) {
-    text += String.fromCharCode(...bytes.subarray(i, i + 8192));
-  }
-  return btoa(text);
-}
-
-
-/** Converts stored Base64 data back to binary */
-function decode(text) {
-  return Uint8Array.from(atob(text), c => c.charCodeAt(0));
-}
-
-
-/** Generates cryptographically secure random bytes */
-function random(size) {
-  return crypto.getRandomValues(new Uint8Array(size));
-}
-
-
-// ENCRYPTION
+// STORAGE LOCK
 /** Prevents conflicting storage operations across application tabs */
 function exclusive(action) {
-  return navigator.locks.request(HEADER, action);
+  return navigator.locks.request(STORAGE.HEADER, action);
 }
 
 
-/** Imports a non-exportable AES-256 encryption key */
-function importKey(bytes) {
-  if (bytes.length !== 32) {
-    throw new Error("Invalid encryption key.");
-  }
-  return crypto.subtle.importKey(
-    "raw",
-    bytes,
-    "AES-GCM",
-    false,
-    ["encrypt", "decrypt"]
-  );
-}
-
-
-/** Encrypts supplied data using AES-256-GCM */
-async function encrypt(key, label, value) {
-  const iv = random(12);
-  const data = await crypto.subtle.encrypt(
-    {
-      name: "AES-GCM",
-      iv,
-      additionalData: encoder.encode(label)
-    },
-    key,
-    encoder.encode(JSON.stringify(value))
-  );
-  return {
-    iv: encode(iv),
-    data: encode(new Uint8Array(data))
-  };
-}
-
-
-/** Decrypts and verifies stored data */
-async function decrypt(key, label, record) {
-  const data = await crypto.subtle.decrypt(
-    {
-      name: "AES-GCM",
-      iv: decode(record.iv),
-      additionalData: encoder.encode(label)
-    },
-    key,
-    decode(record.data)
-  );
-  return JSON.parse(decoder.decode(data));
-}
-
-
-/** Derives a password encryption key using PBKDF2-SHA-256 */
-async function derive(password, salt) {
-  const material = await crypto.subtle.importKey(
-    "raw",
-    encoder.encode(password),
-    "PBKDF2",
-    false,
-    ["deriveBits"]
-  );
-  return new Uint8Array(
-    await crypto.subtle.deriveBits(
-      {
-        name: "PBKDF2",
-        salt,
-        iterations: 600000,
-        hash: "SHA-256"
-      },
-      material,
-      256
-    )
-  );
-}
-
-
+// MASTER PASSWORD
 /** Validates master password requirements */
 function validatePassword(password) {
   if (
     typeof password !== "string" ||
     !password.trim() ||
-    password.length < MIN_PASSWORD_LENGTH
+    password.length < PASSWORD.MIN_LENGTH
   ) {
-    throw new Error(`Use at least ${MIN_PASSWORD_LENGTH} characters for your master password.`);
+    throw new Error(ERROR_MESSAGES.PASSWORD_TOO_SHORT());
   }
 }
 
 
 /** Retrieves the encrypted storage header */
 async function readHeader() {
-  return (await local.get(HEADER))[HEADER];
+  return (await local.get(STORAGE.HEADER))[STORAGE.HEADER];
 }
 
 
 /** Retrieves the encryption key from browser session memory */
 async function getKey() {
-  const raw = (await session.get(SESSION_KEY))[SESSION_KEY];
+  const raw = (await session.get(STORAGE.SESSION_KEY))[STORAGE.SESSION_KEY];
   if (!raw) {
-    throw new Error("Remembered settings are locked.");
+    throw new Error(ERROR_MESSAGES.REMEMBERED_SETTINGS_ARE_LOCKED);
   }
   return importKey(decode(raw));
 }
 
 
-// MASTER PASSWORD
 /** Checks whether a master password has been configured */
 export async function hasMasterPassword() {
   return (await readHeader()) !== undefined;
@@ -158,33 +75,33 @@ export async function hasMasterPassword() {
 
 /** Checks whether remembered settings are unlocked */
 export async function isStorageUnlocked() {
-  return Boolean((await session.get(SESSION_KEY))[SESSION_KEY]);
+  return Boolean((await session.get(STORAGE.SESSION_KEY))[STORAGE.SESSION_KEY]);
 }
 
 
 /** Verifies the master password and retrieves the data encryption key */
 async function authenticate(header, password) {
   if (!header) {
-    throw new Error("Master password setup is required.");
+    throw new Error(ERROR_MESSAGES.MASTER_PASSWORD_SETUP_IS_REQUIRED);
   }
   if (typeof password !== "string" || !password) {
-    throw new Error("Enter your master password.");
+    throw new Error(ERROR_MESSAGES.ENTER_YOUR_MASTER_PASSWORD);
   }
   const bytes = await derive(password, decode(header.salt));
   try {
     const key = await importKey(bytes);
-    if (header.version === 2) {
-      return await decrypt(key, PASSWORD, header.password);
+    if (header.version === STORAGE.HEADER_VERSION) {
+      return await decrypt(key, STORAGE.PASSWORD_LABEL, header.password);
     }
     if (
       header.version === undefined &&
-      await decrypt(key, HEADER, header.check) === true
+      await decrypt(key, STORAGE.HEADER, header.check) === true
     ) {
       return encode(bytes);
     }
     throw new Error();
   } catch {
-    throw new Error("Incorrect master password or damaged settings.");
+    throw new Error(ERROR_MESSAGES.INCORRECT_MASTER_PASSWORD_OR_DAMAGED_SETTINGS);
   } finally {
     bytes.fill(0);
   }
@@ -195,28 +112,28 @@ async function authenticate(header, password) {
 async function writeHeader(raw, password, recovery = null) {
   validatePassword(password);
   await importKey(decode(raw));
-  const salt = random(16);
+  const salt = random(ENCRYPTION.PASSWORD_SALT_BYTES);
   const bytes = await derive(password, salt);
   let recoveryKey = null;
   try {
     const wrapped = await encrypt(
       await importKey(bytes),
-      PASSWORD,
+      STORAGE.PASSWORD_LABEL,
       raw
     );
     if (!recovery) {
-      const secret = random(32);
+      const secret = random(ENCRYPTION.KEY_BYTES);
       recovery = await encrypt(
         await importKey(secret),
-        RECOVERY,
+        STORAGE.RECOVERY_LABEL,
         raw
       );
       recoveryKey = encode(secret);
       secret.fill(0);
     }
     await local.set({
-      [HEADER]: {
-        version: 2,
+      [STORAGE.HEADER]: {
+        version: STORAGE.HEADER_VERSION,
         salt: encode(salt),
         password: wrapped,
         recovery
@@ -234,16 +151,16 @@ export function unlockStorage(password, create = false) {
   return exclusive(async () => {
     const header = await readHeader();
     if (create && header !== undefined) {
-      throw new Error("A master password already exists.");
+      throw new Error(ERROR_MESSAGES.A_MASTER_PASSWORD_ALREADY_EXISTS);
     }
     const raw = create
-      ? encode(random(32))
+      ? encode(random(ENCRYPTION.KEY_BYTES))
       : await authenticate(header, password);
-    const recoveryKey = create || header.version !== 2
+    const recoveryKey = create || header.version !== STORAGE.HEADER_VERSION
       ? await writeHeader(raw, password)
       : null;
     await session.set({
-      [SESSION_KEY]: raw
+      [STORAGE.SESSION_KEY]: raw
     });
     return recoveryKey;
   });
@@ -252,7 +169,7 @@ export function unlockStorage(password, create = false) {
 
 /** Removes the encryption key from browser session memory */
 export function lockStorage() {
-  return exclusive(() => session.remove(SESSION_KEY));
+  return exclusive(() => session.remove(STORAGE.SESSION_KEY));
 }
 
 
@@ -287,18 +204,18 @@ export function recoverStorage(recoveryKey, newPassword) {
     validatePassword(newPassword);
     const header = await readHeader();
     if (!header?.recovery) {
-      throw new Error("No recovery key has been set up.");
+      throw new Error(ERROR_MESSAGES.NO_RECOVERY_KEY_HAS_BEEN_SET_UP);
     }
     let raw;
     try {
       const key = await importKey(decode(recoveryKey.trim()));
-      raw = await decrypt(key, RECOVERY, header.recovery);
+      raw = await decrypt(key, STORAGE.RECOVERY_LABEL, header.recovery);
     } catch {
-      throw new Error("Invalid recovery key or damaged settings.");
+      throw new Error(ERROR_MESSAGES.INVALID_RECOVERY_KEY_OR_DAMAGED_SETTINGS);
     }
     const replacement = await writeHeader(raw, newPassword);
     await session.set({
-      [SESSION_KEY]: raw
+      [STORAGE.SESSION_KEY]: raw
     });
     return replacement;
   });
@@ -308,14 +225,14 @@ export function recoverStorage(recoveryKey, newPassword) {
 /** Removes remembered configurations and password settings after confirmation */
 export function resetStorage(confirmation) {
   return exclusive(async () => {
-    if (confirmation !== "RESET") {
-      throw new Error("Type RESET to confirm.");
+    if (confirmation !== PASSWORD.RESET_CONFIRMATION) {
+      throw new Error(ERROR_MESSAGES.TYPE_RESET_TO_CONFIRM);
     }
     const keys = Object.keys(
       await local.get(null)
-    ).filter(key => key.startsWith(KEY_PREFIX));
-    await session.remove(SESSION_KEY);
-    await local.remove([...keys, HEADER]);
+    ).filter(key => key.startsWith(STORAGE.WEBSITE_KEY_PREFIX));
+    await session.remove(STORAGE.SESSION_KEY);
+    await local.remove([...keys, STORAGE.HEADER]);
   });
 }
 
@@ -324,10 +241,10 @@ export function resetStorage(confirmation) {
 /** Generates a separate storage key for each website origin */
 function websiteKey(url) {
   const website = new URL(url);
-  if (!["http:", "https:"].includes(website.protocol)) {
-    throw new Error("Cannot remember an unsupported website.");
+  if (!BROWSER_SETTINGS.SUPPORTED_WEBSITE_PROTOCOLS.includes(website.protocol)) {
+    throw new Error(ERROR_MESSAGES.CANNOT_REMEMBER_AN_UNSUPPORTED_WEBSITE);
   }
-  return KEY_PREFIX + website.origin;
+  return STORAGE.WEBSITE_KEY_PREFIX + website.origin;
 }
 
 
@@ -337,7 +254,7 @@ function getConfiguredFiles(config) {
   for (const form of config.forms) {
     for (const section of form.sections) {
       for (const field of section.fields) {
-        if (field.type !== "lookup") continue;
+        if (field.type !== FIELD_TYPES.LOOKUP) continue;
         files.add(getLookupFile(getLookupSettings(field).source));
       }
     }
@@ -352,7 +269,7 @@ export function saveWebsiteSettings(url, includeLookups = false) {
     const key = websiteKey(url);
     const config = getWebsiteConfig();
     if (websiteKey(config.url) !== key) {
-      throw new Error("The configuration belongs to a different website.");
+      throw new Error(ERROR_MESSAGES.THE_CONFIGURATION_BELONGS_TO_A_DIFFERENT_WEBSITE);
     }
     const name = getConfigurationName();
     const files = includeLookups
@@ -391,17 +308,17 @@ export function loadWebsiteSettings(url) {
     try {
       saved = await decrypt(secret, key, record);
     } catch {
-      throw new Error("Cannot decrypt these settings. Check your original files.");
+      throw new Error(ERROR_MESSAGES.DECRYPT_SETTINGS_FAILED);
     }
     if (
       !saved ||
       typeof saved.name !== "string" ||
-      !/\.json$/i.test(saved.name) ||
+      !PARSING.JSON_FILE.test(saved.name) ||
       !saved.config?.url ||
       websiteKey(saved.config.url) !== key ||
       !Array.isArray(saved.lookups)
     ) {
-      throw new Error("Invalid saved configuration.");
+      throw new Error(ERROR_MESSAGES.INVALID_SAVED_CONFIGURATION);
     }
     const configFile = {
       name: saved.name,
@@ -410,11 +327,11 @@ export function loadWebsiteSettings(url) {
     const lookupFiles = saved.lookups.map(file => {
       if (
         typeof file?.name !== "string" ||
-        !/\.csv$/i.test(file.name) ||
+        !PARSING.CSV_FILE.test(file.name) ||
         typeof file.webkitRelativePath !== "string" ||
         typeof file.content !== "string"
       ) {
-        throw new Error("Invalid saved lookup.");
+        throw new Error(ERROR_MESSAGES.INVALID_SAVED_LOOKUP);
       }
       return {
         name: file.name,
@@ -437,3 +354,7 @@ export function removeWebsiteSettings(url) {
     await local.remove(websiteKey(url));
   });
 }
+
+
+// EXPORTS
+export const MIN_PASSWORD_LENGTH = PASSWORD.MIN_LENGTH;
