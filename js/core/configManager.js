@@ -21,7 +21,8 @@ const APPLICATION_CONFIG = {
 // STATE
 let websiteConfig = null;
 let configurationName = null;
-const localFiles = new Map();
+let localFiles = new Map();
+
 
 // VALIDATION
 /** Validates the website URL and its available forms */
@@ -194,8 +195,8 @@ export function clearWebsiteConfig() {
 }
 
 
-/** Loads a single website configuration from a local JSON file */
-export async function loadWebsiteConfig(file) {
+/** Loads a manual or restored configuration and its optional CSV files */
+export async function loadWebsiteConfig(file, lookupFiles = []) {
   if (!file || typeof file.text !== "function") {
     throw new Error("No configuration file selected.");
   }
@@ -210,8 +211,10 @@ export async function loadWebsiteConfig(file) {
     throw new Error(`Failed to read configuration: ${error.message}`);
   }
   validateWebsiteConfig(config);
-  clearWebsiteConfig();
+  const files = Array.from(lookupFiles);
+  const pending = files.length ? collectLookupFiles(files) : new Map();
   websiteConfig = config;
+  localFiles = pending;
   configurationName = file.name;
   return websiteConfig;
 }
@@ -283,9 +286,8 @@ export function getWorkflowSettings(formId) {
 
 
 // LOCAL LOOKUPS
-/** Registers CSV lookup files from a selected local folder */
-export function loadLookupFiles(files) {
-  getWebsiteConfig();
+/** Validates CSV files before replacing active lookups */
+function collectLookupFiles(files) {
   const selectedFiles = Array.from(files || []);
   const loadedFiles = new Map();
   for (const file of selectedFiles) {
@@ -299,10 +301,20 @@ export function loadLookupFiles(files) {
   if (loadedFiles.size === 0) {
     throw new Error("No CSV lookup files found.");
   }
-  localFiles.clear();
-  for (const [path, file] of loadedFiles) {
-    localFiles.set(path, file);
-  }
+  return loadedFiles;
+}
+
+
+/** Checks whether lookup files are loaded */
+export function hasLookupFiles() {
+  return localFiles.size > 0;
+}
+
+
+/** Registers a manually selected lookup folder */
+export function loadLookupFiles(files) {
+  getWebsiteConfig();
+  localFiles = collectLookupFiles(files);
   return localFiles.size;
 }
 

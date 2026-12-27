@@ -1,5 +1,9 @@
 // IMPORTS
-import { el, clearHost, renderHostTitle, sendBackgroundMessage } from "../core/helpers.js";
+import {
+  el,
+  renderHostTitle,
+  sendBackgroundMessage as send
+} from "../core/helpers.js";
 import {
   loadWebsiteConfig,
   clearWebsiteConfig,
@@ -7,358 +11,167 @@ import {
   getWebsiteConfig,
   getConfigurationName,
   getForms,
-  loadLookupFiles
+  loadLookupFiles,
+  hasLookupFiles
 } from "../core/configManager.js";
+import {
+  loadWebsiteSettings,
+  saveWebsiteSettings,
+  removeWebsiteSettings,
+  isStorageUnlocked,
+  lockStorage
+} from "../core/storageManager.js";
+import {
+  ensureStorageUnlocked
+} from "./passwordPane.js";
 
 // CONSTANTS
-const EXTENSION = globalThis.browser || globalThis.chrome;
-const PANE_CLASS = "pane pane-host--website-selection";
-const GRID_CLASS = "form-grid";
-const ROW_CLASS = "form-row";
-const LABEL_CLASS = "form-label";
-const SELECT_CLASS = "form-select";
-const STATUS_CLASS = "connection-status";
-const CONFIG_INPUT_ID = "config-input";
-const LOOKUP_INPUT_ID = "lookup-input";
-const FORM_SELECT_ID = "form-select";
-const CONNECTION_STATUS_ID = "connection-status";
+const PREFIX = "remembered_website:";
+const SESSION_KEY = "webformfiller:v1:key";
+
 
 // BUILD
-/** Creates a local file selection row */
-function createFileRow(id, labelText, buttonText, directory = false) {
-  const row = el("div", ROW_CLASS);
-  const label = el("label", LABEL_CLASS, labelText);
-  const container = el("div", "file-selection");
+/** Creates a standard application button */
+function button(text) {
+  const node = el("button", "form-button", text);
+  node.type = "button";
+  return node;
+}
+
+
+/** Creates a labelled configuration row */
+function row(title, id, ...children) {
+  const node = el("div", "form-row");
+  const label = el(id ? "label" : "span", "form-label", title);
+  const group = el("div", "file-selection");
+  if (id) label.htmlFor = id;
+  group.append(...children);
+  node.append(label, group);
+  return node;
+}
+
+
+/** Creates a local file or folder selection row */
+function fileRow(id, title, caption, folder = false) {
   const input = el("input");
-  const button = el("button", "form-button", buttonText);
-  const status = el("div", STATUS_CLASS, "Not selected");
-  label.htmlFor = id;
-  input.id = id;
+  const pick = button(caption);
+  const status = el("div", "connection-status", "Not selected");
   input.type = "file";
   input.hidden = true;
-  button.type = "button";
-  if (directory) {
+  input.id = id;
+  if (folder) {
     input.multiple = true;
     input.setAttribute("webkitdirectory", "");
   } else {
     input.accept = ".json,application/json";
   }
-  container.append(button, input, status);
-  row.append(label, container);
-  return { row, input, button, status };
-}
-
-
-/** Creates the form selection row */
-function createFormRow() {
-  const row = el("div", ROW_CLASS);
-  const label = el("label", LABEL_CLASS, "Form");
-  const container = el("div", "file-selection");
-  const select = el("select", SELECT_CLASS);
-  const status = el("div", STATUS_CLASS, "Not selected");
-  label.htmlFor = FORM_SELECT_ID;
-  select.id = FORM_SELECT_ID;
-  select.name = FORM_SELECT_ID;
-  status.setAttribute("role", "status");
-  status.setAttribute("aria-live", "polite");
-  container.append(select, status);
-  row.append(label, container);
-  return { row, select, status };
-}
-
-
-/** Creates the website connection status row */
-function createConnectionRow() {
-  const row = el("div", ROW_CLASS);
-  const label = el("span", LABEL_CLASS, "Connection");
-  const container = el("div");
-  const status = el("div", STATUS_CLASS, "No configuration loaded");
-  const button = el("button", "form-button", "Connect");
-  status.id = CONNECTION_STATUS_ID;
-  status.setAttribute("role", "status");
-  status.setAttribute("aria-live", "polite");
-  button.type = "button";
-  button.hidden = true;
-  container.append(status, button);
-  row.append(label, container);
-  return { row, status, button };
-}
-
-
-/** Creates a dropdown option */
-function createOption(value, label) {
-  const option = el("option", "", label);
-  option.value = value;
-  return option;
-}
-
-
-/** Populates the form dropdown from the active configuration */
-function populateForms(select) {
-  clearHost(select);
-  if (!hasWebsiteConfig()) {
-    select.appendChild(createOption("", "Select a form"));
-    select.disabled = true;
-    return;
-  }
-  const forms = getForms();
-  if (forms.length > 1) {
-    select.appendChild(createOption("", "Select a form"));
-  }
-  for (const form of forms) {
-    select.appendChild(createOption(form.id, form.name));
-  }
-  if (forms.length === 1) {
-    select.value = forms[0].id;
-  }
-}
-
-
-// CONNECTION
-/** Updates the connection status text and colour */
-function updateConnectionStatus(status, message, type) {
-  status.className = STATUS_CLASS;
-  status.classList.add(type);
-  status.textContent = message;
-}
-
-
-/** Returns the browser permission required by the configuration */
-function getWebsitePermission() {
-  const config = getWebsiteConfig();
-  const origin = new URL(config.url).origin;
+  pick.onclick = () => input.click();
   return {
-    origins: [`${origin}/*`]
+    input,
+    pick,
+    status,
+    node: row(title, id, pick, input, status)
   };
 }
 
 
 // PANE
-/** Builds the configuration selection pane */
+/** Builds the website configuration and selection pane */
 export function buildWebsiteSelectionPane(settings = {}, api) {
   const { events, state } = api;
-  const host = el("section", PANE_CLASS);
-  const grid = el("div", GRID_CLASS);
-  const configControl = createFileRow(
-    CONFIG_INPUT_ID,
+  const host = el("section", "pane pane-host--website-selection");
+  const grid = el("div", "form-grid");
+  const json = fileRow(
+    "config-input",
     "Website Config",
     "Load Configuration"
   );
-  const lookupControl = createFileRow(
-    LOOKUP_INPUT_ID,
+  const csv = fileRow(
+    "lookup-input",
     "Lookup Folder",
     "Select Lookup Folder",
     true
   );
-  const formControl = createFormRow();
-  const connectionControl = createConnectionRow();
-  const configInput = configControl.input;
-  const configButton = configControl.button;
-  const configStatus = configControl.status;
-  const lookupInput = lookupControl.input;
-  const lookupButton = lookupControl.button;
-  const lookupStatus = lookupControl.status;
-  const formSelect = formControl.select;
-  const formStatus = formControl.status;
-  const connectionStatus = connectionControl.status;
-  const connectButton = connectionControl.button;
-  let loading = false;
-  let connecting = false;
-  let destroyed = false;
-  let connectionVersion = 0;
+  const select = el("select", "form-select");
+  const selected = el("div", "connection-status");
+  const remember = el("input");
+  const lock = button("Lock");
+  const retry = button("Unlock");
+  const note = el("div", "connection-status");
+  const connect = button("Connect");
+  const status = el("div", "connection-status");
+  select.id = select.name = "form-select";
+  remember.type = "checkbox";
+  remember.id = "remember-config";
+  status.id = "connection-status";
+  for (const item of [note, selected, status]) {
+    item.setAttribute("role", "status");
+  }
   renderHostTitle(host, settings.title || "Configuration");
   grid.append(
-    configControl.row,
-    lookupControl.row,
-    formControl.row,
-    connectionControl.row
+    json.node,
+    csv.node,
+    row("Configuration Lock", "", lock, retry, note),
+    row("Form", select.id, select, selected),
+    row("Connection", "", status, connect),
+    row("Remember Config", remember.id, remember)
   );
   host.appendChild(grid);
+  let busy = false;
+  let destroyed = false;
+  let unlocked = false;
+  let saved = false;
+  let restored = false;
+  let restoreUrl = null;
+  let version = 0;
+  let refreshId = 0;
 
   // CONTROLS
-  /** Updates control availability and lookup folder visibility */
-  function updateControls() {
-    const running = state.get("workflowRunning") === true;
-    const busy = running || loading || connecting;
-    const configured = hasWebsiteConfig();
+  /** Updates control availability and lookup visibility */
+  function controls() {
+    const disabled = busy || !!state.get("workflowRunning");
+    const ready = hasWebsiteConfig();
     const connected = Number.isInteger(state.get("tabId"));
-    const requiresLookup = configured && getForms().some(
-      (form) => form.sections.some(
-        (section) => section.fields.some(
-          (field) => field.type === "lookup"
+    const lookup = ready && getForms().some(
+      form => form.sections.some(
+        section => section.fields.some(
+          field => field.type === "lookup"
         )
       )
     );
-    configButton.disabled = busy;
-    configInput.disabled = busy;
-    lookupControl.row.hidden = !requiresLookup;
-    lookupButton.disabled = busy || !requiresLookup;
-    lookupInput.disabled = busy || !requiresLookup;
-    formSelect.disabled = busy || !configured || !connected;
-    connectButton.disabled = busy || !configured;
-    connectButton.hidden = !configured || connected || busy;
-    updateFormStatus();
+    json.input.disabled = json.pick.disabled = disabled;
+    csv.node.hidden = !lookup;
+    csv.input.disabled = csv.pick.disabled = disabled || !lookup;
+    const locked = Boolean(restoreUrl) && !ready;
+    remember.checked = saved || locked;
+    remember.disabled = disabled || !ready;
+    lock.hidden = locked;
+    lock.disabled = disabled || !saved || !unlocked;
+    retry.hidden = !locked;
+    retry.disabled = disabled || !locked;
+    note.textContent = locked
+      ? "Configuration locked"
+      : !ready
+        ? "No configuration loaded"
+        : !saved
+          ? "Configuration not remembered"
+          : restored
+            ? "Restored from encrypted storage"
+            : "Saved to encrypted storage";
+    select.disabled = disabled || !connected || !ready;
+    connect.hidden = !ready || connected;
+    connect.disabled = disabled;
   }
 
 
-  // CONNECTION
-  /** Clears the currently associated target tab */
-  function clearTargetTab() {
-    connectionVersion++;
-    state.set("tabId", null);
-    state.set("targetTab", null);
-  }
-
-
-  /** Updates the connection status */
-  function refreshConnection() {
-    if (loading || connecting || destroyed) return;
-    if (!hasWebsiteConfig()) {
-      state.set("tabId", null);
-      updateConnectionStatus(
-        connectionStatus,
-        "No configuration loaded",
-        "disconnected"
-      );
-      return;
-    }
-    const targetTab = state.get("targetTab");
-    if (!targetTab || !Number.isInteger(targetTab.id)) {
-      state.set("tabId", null);
-      updateConnectionStatus(
-        connectionStatus,
-        "Not connected",
-        "disconnected"
-      );
-      return;
-    }
-    const config = getWebsiteConfig();
-    const name = config.name || new URL(config.url).hostname;
-    state.set("tabId", targetTab.id);
-    updateConnectionStatus(
-      connectionStatus,
-      `Connected to ${name}`,
-      "connected"
-    );
-  }
-
-
-  /** Refreshes connection state using the background script's validation */
-  async function refreshTargetTab() {
-    if (loading || connecting || destroyed || state.get("workflowRunning")) return;
-    if (!hasWebsiteConfig()) {
-      clearTargetTab();
-      refreshConnection();
-      updateControls();
-      return;
-    }
-    const config = getWebsiteConfig();
-    const version = ++connectionVersion;
-    try {
-      const response = await sendBackgroundMessage({ type: "target:get" });
-      if (destroyed || version !== connectionVersion || getWebsiteConfig() !== config) return;
-      const targetTab = response.targetTab;
-      if (targetTab && !Number.isInteger(targetTab.id)) {
-        throw new Error("Invalid target tab information.");
-      }
-      state.set("targetTab", targetTab || null);
-      state.set("tabId", targetTab?.id ?? null);
-      refreshConnection();
-      updateControls();
-    } catch (error) {
-      if (destroyed || version !== connectionVersion) return;
-      clearTargetTab();
-      updateConnectionStatus(connectionStatus, error.message, "disconnected");
-      updateControls();
-    }
-  }
-
-
-  /** Disconnects the currently associated website */
-  async function disconnectWebsite() {
-    clearTargetTab();
-    await sendBackgroundMessage({
-      type: "target:disconnect"
-    });
-  }
-
-
-  /** Opens and connects to the configured website */
-  async function connectWebsite(requestPermission = false) {
-    if (
-      !hasWebsiteConfig() ||
-      connecting ||
-      destroyed
-    ) {
-      return;
-    }
-    connecting = true;
-    clearTargetTab();
-    updateControls();
-    updateConnectionStatus(
-      connectionStatus,
-      "Connecting...",
-      "disconnected"
-    );
-    try {
-      const permission = getWebsitePermission();
-      const granted = requestPermission
-        ? await EXTENSION.permissions.request(permission)
-        : await EXTENSION.permissions.contains(permission);
-      if (!granted) {
-        updateConnectionStatus(
-          connectionStatus,
-          "Website access required. Click Connect.",
-          "disconnected"
-        );
-        return;
-      }
-      const response = await sendBackgroundMessage({
-        type: "target:connect",
-        websiteConfig: getWebsiteConfig()
-      });
-      if (destroyed) return;
-      if (!response.targetTab || !Number.isInteger(response.targetTab.id)) {
-        throw new Error("Failed to connect to the website tab.");
-      }
-      state.set("targetTab", response.targetTab);
-      state.set("tabId", response.targetTab.id);
-      connecting = false;
-      refreshConnection();
-      updateSelection();
-    } catch (error) {
-      if (destroyed) return;
-      clearTargetTab();
-      updateConnectionStatus(
-        connectionStatus,
-        error.message,
-        "disconnected"
-      );
-    } finally {
-      connecting = false;
-      if (!destroyed) {
-        updateControls();
-      }
-    }
-  }
-
-
-  // SELECTION
-  /** Updates the selected form status message */
-  function updateFormStatus() {
-    const form = hasWebsiteConfig()
-      ? getForms().find((item) => item.id === formSelect.value)
-      : null;
-    formStatus.textContent = form
-      ? `${form.name} selected`
+  /** Updates the selected form and shared application state */
+  function selection() {
+    const formId = select.value || null;
+    const form = hasWebsiteConfig() &&
+      getForms().find(item => item.id === formId);
+    selected.textContent = form
+      ? form.name + " selected"
       : "Not selected";
-  }
-
-
-  /** Updates the shared form selection */
-  function updateSelection() {
-    const formId = formSelect.value || null;
-    updateFormStatus();
     state.set("formId", formId);
     events.emit("form:changed", {
       formId
@@ -366,194 +179,373 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
   }
 
 
-  /** Opens the local JSON configuration selector */
-  function onConfigClick() {
-    configInput.value = "";
-    configInput.click();
-  }
-
-
-  /** Loads the selected configuration and connects to its website */
-  async function onConfigChange() {
-    const file = configInput.files?.[0];
-    if (!file || destroyed) return;
-    loading = true;
-    updateControls();
-    updateConnectionStatus(
-      connectionStatus,
-      "Loading configuration...",
-      "disconnected"
-    );
-    try {
-      await disconnectWebsite();
-      clearWebsiteConfig();
-      populateForms(formSelect);
-      updateSelection();
-      configStatus.textContent = "Loading...";
-      lookupStatus.textContent = "Not selected";
-      lookupInput.value = "";
-      await loadWebsiteConfig(file);
-      if (destroyed) return;
-      configStatus.textContent = getConfigurationName();
-      populateForms(formSelect);
-      events.emit("configuration:changed", {
-        configuration: getWebsiteConfig()
-      });
-      loading = false;
-      await connectWebsite();
-    } catch (error) {
-      if (destroyed) return;
-      clearWebsiteConfig();
-      clearTargetTab();
-      populateForms(formSelect);
-      updateSelection();
-      configStatus.textContent = "No configuration loaded";
-      lookupStatus.textContent = "Not selected";
-      updateConnectionStatus(
-        connectionStatus,
-        error.message,
-        "disconnected"
-      );
-    } finally {
-      loading = false;
-      if (!destroyed) {
-        updateControls();
-      }
+  /** Displays the loaded configuration and available forms */
+  function render(count = 0) {
+    const config = hasWebsiteConfig()
+      ? getWebsiteConfig()
+      : null;
+    const forms = config ? getForms() : [];
+    json.status.textContent = config
+      ? getConfigurationName()
+      : "Not selected";
+    csv.status.textContent = count
+      ? count + " CSV file(s)"
+      : "Not selected";
+    select.replaceChildren();
+    if (forms.length !== 1) {
+      select.add(new Option("Select a form", ""));
     }
-  }
-
-
-  /** Opens the local lookup folder selector */
-  function onLookupClick() {
-    lookupInput.value = "";
-    lookupInput.click();
-  }
-
-
-  /** Registers the selected local CSV lookup files */
-  function onLookupChange() {
-    const files = Array.from(lookupInput.files || []);
-    if (files.length === 0 || destroyed) return;
-    try {
-      const count = loadLookupFiles(files);
-      const relativePath = files[0].webkitRelativePath || "";
-      const folderName = relativePath.split("/")[0] || "Local folder";
-      lookupStatus.textContent =
-        `${folderName} (${count} CSV files)`;
+    for (const form of forms) {
+      select.add(new Option(form.name, form.id));
+    }
+    events.emit("configuration:changed", {
+      configuration: config
+    });
+    if (count) {
       events.emit("lookup:changed", {
         count
       });
-      updateSelection();
+    }
+    selection();
+  }
+
+
+  /** Updates the current website connection status */
+  function connection() {
+    const tab = state.get("targetTab");
+    const ready = hasWebsiteConfig();
+    const ok = ready && Number.isInteger(tab?.id);
+    state.set("tabId", ok ? tab.id : null);
+    status.className = "connection-status " +
+      (ok ? "connected" : "disconnected");
+    status.textContent = ok
+      ? "Connected to " + new URL(tab.url).hostname
+      : ready
+        ? "Not connected"
+        : "No configuration loaded";
+    controls();
+  }
+
+
+  /** Runs an operation while preventing conflicting user actions */
+  async function run(action) {
+    if (busy || destroyed || state.get("workflowRunning")) return;
+    const current = version;
+    busy = true;
+    refreshId++;
+    controls();
+    try {
+      await action(() => !destroyed && version === current);
     } catch (error) {
-      lookupStatus.textContent = error.message;
+      if (!destroyed && current === version) {
+        events.emit("status:changed", {
+          message: error.message,
+          type: "error"
+        });
+      }
+    } finally {
+      busy = false;
+      if (!destroyed) controls();
     }
   }
 
 
-  /** Requests website permission and establishes the connection */
-  function onConnectClick() {
-    return connectWebsite(true);
+  // CONNECTION
+  /** Establishes an automatic or manually authorised website connection */
+  async function attach(active, automatic, request = false) {
+    const websiteConfig = getWebsiteConfig();
+    const site = new URL(websiteConfig.url).origin;
+    const permission = {
+      origins: [site + "/*"]
+    };
+    const granted = request
+      ? await browser.permissions.request(permission)
+      : await browser.permissions.contains(permission);
+    if (!active()) return;
+    if (!granted) {
+      status.textContent = "Website access required. Click Connect.";
+      return;
+    }
+    const response = await send({
+      type: "target:connect",
+      websiteConfig,
+      automatic
+    });
+    if (!active()) return;
+    state.set("targetTab", response.targetTab || null);
+    if (!response.targetTab) {
+      status.textContent = "Click Connect to open the configured page.";
+    }
   }
+
+
+  /** Refreshes the website connection using background validation */
+  async function refresh() {
+    if (
+      busy ||
+      destroyed ||
+      !hasWebsiteConfig() ||
+      state.get("workflowRunning")
+    ) {
+      return;
+    }
+    const id = ++refreshId;
+    try {
+      const response = await send({
+        type: "target:get"
+      });
+      if (id === refreshId) {
+        state.set("targetTab", response.targetTab || null);
+      }
+    } catch (error) {
+      if (id !== refreshId) return;
+      state.set("targetTab", null);
+      status.textContent = error.message;
+    }
+  }
+
+
+  // REMEMBERED SETTINGS
+  /** Encrypts or removes the current website configuration and lookups */
+  async function persist(active, enable) {
+    const url = getWebsiteConfig().url;
+    if (!await ensureStorageUnlocked(enable) || !active()) return;
+    unlocked = true;
+    if (enable) {
+      await saveWebsiteSettings(url, hasLookupFiles());
+    } else {
+      await removeWebsiteSettings(url);
+    }
+    if (!active()) return;
+    saved = enable;
+    restored = false;
+  }
+
+
+  /** Loads a manually selected or automatically restored configuration */
+  async function load(active, file, files = [], automatic = false) {
+    const previous = saved &&
+      hasWebsiteConfig() &&
+      new URL(getWebsiteConfig().url).origin;
+    await send({
+      type: "target:disconnect"
+    });
+    if (!active()) return;
+    state.set("targetTab", null);
+    const config = await loadWebsiteConfig(file, files);
+    if (!active()) {
+      clearWebsiteConfig();
+      return;
+    }
+    restoreUrl = null;
+    saved = automatic;
+    restored = automatic;
+    render(files.length);
+    if (!automatic && previous === new URL(config.url).origin) {
+      await persist(active, true);
+    }
+    if (active()) {
+      await attach(active, automatic);
+    }
+  }
+
+
+  /** Unlocks and restores a remembered website configuration */
+  async function restore(active) {
+    const url = restoreUrl;
+    if (!url || !await ensureStorageUnlocked() || !active()) {
+      return;
+    }
+    unlocked = true;
+    const data = await loadWebsiteSettings(url);
+    if (!active()) return;
+    if (!data) {
+      restoreUrl = null;
+      return;
+    }
+    await load(
+      active,
+      data.configFile,
+      data.lookupFiles,
+      true
+    );
+  }
+
+
+  /** Detects the originating website and checks for remembered settings */
+  async function initialise(active) {
+    await send({
+      type: "target:disconnect"
+    });
+    const { sourceTab } = await send({
+      type: "source:get"
+    });
+    const open = await isStorageUnlocked();
+    if (!active()) return;
+    unlocked = open;
+    if (!sourceTab) return;
+    const key = PREFIX + new URL(sourceTab.url).origin;
+    const stored = await browser.storage.local.get(key);
+    if (!active() || stored[key] === undefined) return;
+    restoreUrl = sourceTab.url;
+    await restore(active);
+  }
+
+
+  /** Clears loaded configuration and lookup data when locked */
+  function clearLocked() {
+    if (destroyed) return;
+    version++;
+    refreshId++;
+    if (saved && hasWebsiteConfig()) {
+      restoreUrl = getWebsiteConfig().url;
+    }
+    unlocked = saved = false;
+    json.input.value = csv.input.value = "";
+    clearWebsiteConfig();
+    state.set("targetTab", null);
+    render();
+    controls();
+    send({
+      type: "target:disconnect"
+    }).catch(error => {
+      events.emit("status:changed", {
+        message: error.message,
+        type: "error"
+      });
+    });
+  }
+
+
+  /** Responds to encryption key changes across application tabs */
+  function storageChanged(changes, area) {
+    if (area !== "session" || !changes[SESSION_KEY]) return;
+    if (!changes[SESSION_KEY].newValue) {
+      clearLocked();
+    } else {
+      unlocked = true;
+      controls();
+    }
+  }
+
+
+  // EVENTS
+  /** Loads a manually selected JSON configuration */
+  json.input.onchange = () => {
+    const file = json.input.files?.[0];
+    json.input.value = "";
+    if (file) {
+      run(active => load(active, file));
+    }
+  };
+
+
+  /** Loads lookup files and updates remembered data when enabled */
+  csv.input.onchange = () => {
+    const files = Array.from(csv.input.files || []);
+    csv.input.value = "";
+    if (!files.length) return;
+    run(async active => {
+      const count = loadLookupFiles(files);
+      csv.status.textContent = count + " CSV file(s)";
+      events.emit("lookup:changed", {
+        count
+      });
+      selection();
+      if (saved) {
+        await persist(active, true);
+      }
+    });
+  };
+
+
+  /** Enables or disables remembered settings */
+  remember.onchange = () => {
+    const enable = remember.checked;
+    run(active => persist(active, enable));
+  };
+
+
+  /** Locks encrypted settings for the browser session */
+  lock.onclick = () => run(async active => {
+    await lockStorage();
+    if (active()) clearLocked();
+  });
+
+
+  /** Restores previously locked settings */
+  retry.onclick = () => run(restore);
+
+
+  /** Requests website permission and manually connects */
+  connect.onclick = () => run(
+    active => attach(active, false, true)
+  );
 
 
   /** Updates the selected form */
-  function onFormChange() {
-    updateSelection();
-  }
+  select.onchange = selection;
 
 
-  /** Updates the connection when the target browser tab changes */
-  function onTargetTabChange() {
-    refreshConnection();
-    updateControls();
-  }
+  /** Updates the connection when the target tab changes */
+  const offTab = events.on(
+    "state:changed:targetTab",
+    connection
+  );
 
 
-  /** Updates control availability when a workflow changes */
-  function onWorkflowChange() {
-    if (state.get("workflowRunning")) {
-      connectionVersion++;
-    } else {
-      refreshTargetTab();
+  /** Updates controls when a workflow starts or finishes */
+  const offWorkflow = events.on(
+    "state:changed:workflowRunning",
+    () => {
+      refreshId++;
+      controls();
+      if (!state.get("workflowRunning")) {
+        refresh();
+      }
     }
-    updateControls();
-  }
+  );
 
 
-  /** Refreshes the connection after the target page changes */
-  function onTabUpdated(tabId, changeInfo) {
-    if (state.get("targetTab")?.id !== tabId) return;
-    if (changeInfo.url || changeInfo.status === "complete") {
-      refreshTargetTab();
+  /** Refreshes the connection when the website changes */
+  function updated(id, change) {
+    if (
+      id === state.get("tabId") &&
+      (change.url || change.status === "complete")
+    ) {
+      refresh();
     }
   }
 
 
   // INITIALISE
-  /** Initialises the configuration selection controls */
-  function initialiseSelection() {
-    populateForms(formSelect);
-    if (hasWebsiteConfig()) {
-      configStatus.textContent = getConfigurationName();
-      const savedFormId = state.get("formId");
-      if (
-        savedFormId &&
-        Array.from(formSelect.options).some(
-          (option) => option.value === savedFormId
-        )
-      ) {
-        formSelect.value = savedFormId;
-      }
-    }
-    refreshConnection();
-    refreshTargetTab();
-    updateSelection();
-    updateControls();
-  }
-
-
-  // EVENTS
-  configButton.addEventListener("click", onConfigClick);
-  configInput.addEventListener("change", onConfigChange);
-  lookupButton.addEventListener("click", onLookupClick);
-  lookupInput.addEventListener("change", onLookupChange);
-  connectButton.addEventListener("click", onConnectClick);
-  formSelect.addEventListener("change", onFormChange);
-  const offTargetTab = events.on(
-    "state:changed:targetTab",
-    onTargetTabChange
-  );
-  const offWorkflow = events.on(
-    "state:changed:workflowRunning",
-    onWorkflowChange
-  );
-  if (EXTENSION?.tabs?.onUpdated) {
-    EXTENSION.tabs.onUpdated.addListener(onTabUpdated);
-  }
-  if (EXTENSION?.permissions?.onRemoved) {
-    EXTENSION.permissions.onRemoved.addListener(refreshTargetTab);
-  }
-  initialiseSelection();
+  browser.tabs.onUpdated.addListener(updated);
+  browser.permissions.onRemoved.addListener(refresh);
+  browser.storage.onChanged.addListener(storageChanged);
+  connection();
+  render();
+  run(initialise);
 
 
   // CLEANUP
-  /** Removes control listeners and event subscriptions */
+  /** Removes control listeners and application subscriptions */
   function destroy() {
     destroyed = true;
-    configButton.removeEventListener("click", onConfigClick);
-    configInput.removeEventListener("change", onConfigChange);
-    lookupButton.removeEventListener("click", onLookupClick);
-    lookupInput.removeEventListener("change", onLookupChange);
-    connectButton.removeEventListener("click", onConnectClick);
-    formSelect.removeEventListener("change", onFormChange);
-    offTargetTab();
+    refreshId++;
+    offTab();
     offWorkflow();
-    if (EXTENSION?.tabs?.onUpdated) {
-      EXTENSION.tabs.onUpdated.removeListener(onTabUpdated);
-    }
-    if (EXTENSION?.permissions?.onRemoved) {
-      EXTENSION.permissions.onRemoved.removeListener(refreshTargetTab);
-    }
+    browser.tabs.onUpdated.removeListener(updated);
+    browser.permissions.onRemoved.removeListener(refresh);
+    browser.storage.onChanged.removeListener(storageChanged);
+    json.input.onchange = null;
+    csv.input.onchange = null;
+    select.onchange = null;
+    remember.onchange = null;
+    json.pick.onclick = null;
+    csv.pick.onclick = null;
+    lock.onclick = null;
+    retry.onclick = null;
+    connect.onclick = null;
   }
 
   return { node: host, destroy };
