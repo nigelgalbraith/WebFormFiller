@@ -784,6 +784,153 @@ input[type="radio"] {
 }
 
 /* =========================
+   Remembered Website Settings
+   ========================= */
+.pane-host--website-selection .file-selection:has(> #remember-config) {
+  grid-template-columns: 0.6rem;
+  min-height: 2.75rem;
+}
+
+#remember-config {
+  justify-self: center;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+#remember-config:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+#connection-status:has(+ button[hidden]) {
+  grid-column: 1 / -1;
+}
+
+/* =========================
+   Master Password Dialogue
+   ========================= */
+.password-dialog {
+  width: min(34rem, 94vw);
+  max-height: 90vh;
+  margin: auto;
+  padding: clamp(1rem, 4vw, 1.5rem);
+  overflow: auto;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  box-shadow: var(--shadow-card-hover);
+}
+
+.password-dialog::backdrop {
+  background: rgb(0 0 0 / 60%);
+}
+
+.password-dialog .form-grid,
+.password-dialog .form-row {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+.password-dialog .form-row {
+  gap: 0.4rem;
+}
+
+.password-dialog .pane-title {
+  margin: 0;
+  color: var(--text-strong);
+  font-size: 1.25rem;
+}
+
+.password-help,
+.password-status {
+  margin: 0;
+  line-height: 1.5;
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+
+.password-help,
+.password-dialog:has(button:disabled) .password-status,
+.password-dialog:has(#saved-key) .password-status {
+  color: var(--text-muted);
+}
+
+.password-status {
+  min-height: 1.5em;
+  color: var(--danger);
+}
+
+/* =========================
+   Recovery Key
+   ========================= */
+.password-dialog #saved-key,
+.password-dialog #recovery {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.95rem;
+}
+
+.password-dialog #saved-key {
+  color: var(--text-strong);
+  border-color: var(--accent);
+  cursor: text;
+  user-select: all;
+}
+
+/* =========================
+   Password Actions
+   ========================= */
+.password-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.password-actions .form-button {
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.6rem 0.75rem;
+  background: var(--surface-raised);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 0.625rem;
+  overflow-wrap: anywhere;
+}
+
+.password-actions .form-button:nth-child(3) {
+  grid-column: 1 / -1;
+}
+
+.password-actions button[type="submit"],
+.password-dialog:has(#saved-key) .password-actions button:last-child {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--text-inverse);
+  font-weight: 600;
+}
+
+.password-dialog:has(#confirmation) button[type="submit"] {
+  background: var(--danger);
+  border-color: var(--danger);
+}
+
+.password-actions button:enabled:hover {
+  text-decoration: underline;
+  border-color: var(--accent);
+}
+
+.password-actions button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.password-dialog :focus-visible,
+#remember-config:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* =========================
    Responsive
    ========================= */
 @media (max-width: 600px) {
@@ -840,6 +987,11 @@ input[type="radio"] {
     padding: 0.4rem;
   }
 
+  .password-actions {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+  }
+
   .workflow-actions {
     align-items: stretch;
     gap: 0.5rem;
@@ -867,123 +1019,5 @@ input[type="radio"] {
   *::after {
     transition: none !important;
     animation: none !important;
-  }
-}
-
-
-/* Remembered website settings */
-.pane-host--website-selection .file-selection:has(> #remember-config) {
-  grid-template-columns: 0.6rem;
-  min-height: 2.75rem;
-}
-
-#remember-config {
-  justify-self: center;
-  width: 1.25rem;
-  height: 1.25rem;
-}
-
-#remember-config:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-#connection-status:has(+ button[hidden]) {
-  grid-column: 1 / -1;
-}
-
-/* Master password dialogue */
-.password-dialog {
-  width: min(30rem, 94vw);
-  max-height: 90vh;
-  margin: auto;
-  padding: clamp(1rem, 4vw, 1.5rem);
-  overflow: auto;
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 1rem;
-  box-shadow: var(--shadow-card-hover);
-}
-
-.password-dialog::backdrop {
-  background: rgb(0 0 0 / 60%);
-}
-
-.password-dialog .form-grid,
-.password-dialog .form-row {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.password-dialog .form-row {
-  gap: 0.4rem;
-}
-
-.password-dialog .pane-title {
-  margin: 0;
-  color: var(--text-strong);
-  font-size: 1.25rem;
-}
-
-.password-help,
-.password-status {
-  margin: 0;
-  line-height: 1.5;
-  font-size: 0.95rem;
-  color: var(--text-muted);
-  overflow-wrap: anywhere;
-}
-
-.password-status {
-  min-height: 1.5em;
-  color: var(--danger);
-}
-
-.password-dialog:has(button:disabled) .password-status {
-  color: var(--text-muted);
-}
-
-.password-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.75rem;
-}
-
-.password-actions .form-button {
-  min-height: 2.75rem;
-  padding: 0.6rem 1rem;
-  background: var(--surface-raised);
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: 0.625rem;
-}
-
-.password-actions button[type="submit"] {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--text-inverse);
-  font-weight: 600;
-}
-
-.password-actions button:enabled:hover {
-  text-decoration: underline;
-  border-color: var(--accent);
-}
-
-.password-actions button:disabled {
-  opacity: 0.6;
-  cursor: wait;
-}
-
-.password-dialog :focus-visible,
-#remember-config:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-@media (max-width: 600px) {
-  .password-actions .form-button {
-    flex: 1 1 9rem;
   }
 }

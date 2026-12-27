@@ -22,11 +22,13 @@ import {
   lockStorage
 } from "../core/storageManager.js";
 import {
-  ensureStorageUnlocked
+  ensureStorageUnlocked,
+  managePassword
 } from "./passwordPane.js";
 
 // CONSTANTS
 const PREFIX = "remembered_website:";
+const HEADER = "webformfiller:v1:header";
 const SESSION_KEY = "webformfiller:v1:key";
 
 
@@ -95,6 +97,7 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
   const select = el("select", "form-select");
   const selected = el("div", "connection-status");
   const remember = el("input");
+  const manage = button("Manage Password");
   const lock = button("Lock");
   const retry = button("Unlock");
   const note = el("div", "connection-status");
@@ -112,6 +115,7 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
     json.node,
     csv.node,
     row("Configuration Lock", "", lock, retry, note),
+    row("Master Password", "", manage),
     row("Form", select.id, select, selected),
     row("Connection", "", status, connect),
     row("Remember Config", remember.id, remember)
@@ -145,6 +149,7 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
     const locked = Boolean(restoreUrl) && !ready;
     remember.checked = saved || locked;
     remember.disabled = disabled || !ready;
+    manage.disabled = disabled || !unlocked;
     lock.hidden = locked;
     lock.disabled = disabled || !saved || !unlocked;
     retry.hidden = !locked;
@@ -392,15 +397,16 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
   }
 
 
-  /** Clears loaded configuration and lookup data when locked */
-  function clearLocked() {
+  /** Clears loaded configuration and lookup data when locked or reset */
+  function clearLocked(reset = false) {
     if (destroyed) return;
     version++;
     refreshId++;
-    if (saved && hasWebsiteConfig()) {
+    if (reset) restoreUrl = null;
+    if (!reset && saved && hasWebsiteConfig()) {
       restoreUrl = getWebsiteConfig().url;
     }
-    unlocked = saved = false;
+    unlocked = saved = restored = false;
     json.input.value = csv.input.value = "";
     clearWebsiteConfig();
     state.set("targetTab", null);
@@ -417,8 +423,16 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
   }
 
 
-  /** Responds to encryption key changes across application tabs */
+  /** Responds to password resets and encryption key changes across tabs */
   function storageChanged(changes, area) {
+    if (
+      area === "local" &&
+      changes[HEADER] &&
+      changes[HEADER].newValue === undefined
+    ) {
+      clearLocked(true);
+      return;
+    }
     if (area !== "session" || !changes[SESSION_KEY]) return;
     if (!changes[SESSION_KEY].newValue) {
       clearLocked();
@@ -464,6 +478,18 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
     const enable = remember.checked;
     run(active => persist(active, enable));
   };
+
+
+  /** Opens password and recovery key management */
+  manage.onclick = () => run(async active => {
+    const changed = await managePassword();
+    if (active() && changed) {
+      events.emit("status:changed", {
+        message: "Password settings updated.",
+        type: "success"
+      });
+    }
+  });
 
 
   /** Locks encrypted settings for the browser session */
@@ -543,6 +569,7 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
     remember.onchange = null;
     json.pick.onclick = null;
     csv.pick.onclick = null;
+    manage.onclick = null;
     lock.onclick = null;
     retry.onclick = null;
     connect.onclick = null;
