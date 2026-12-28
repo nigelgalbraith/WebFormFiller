@@ -57,13 +57,14 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 OUTPUT_DIR = PROJECT_ROOT / "dist"
 PACKAGE_NAME = "WebFormFiller"
 MANIFEST_FILE = "manifest.json"
+MANIFEST_VERSION_KEY = "version"
 PACKAGE_EXTENSION = ".zip"
 COMPRESSION = ZIP_DEFLATED
 COMPRESSION_LEVEL = 9
 ENCODING = "utf-8-sig"
 
 INCLUDE_FILES = (
-    "manifest.json",
+    MANIFEST_FILE,
     "index.html",
     "LICENSE",
     "README.md",
@@ -138,7 +139,7 @@ def main():
     print("Reading manifest...")
     with (PROJECT_ROOT / MANIFEST_FILE).open("r", encoding=ENCODING) as file:
         manifest = json.load(file)
-    version = manifest["version"]
+    version = manifest[MANIFEST_VERSION_KEY]
     output_path = OUTPUT_DIR / f"{PACKAGE_NAME}-{version}{PACKAGE_EXTENSION}"
     print(f"Application: {PACKAGE_NAME}")
     print(f"Version:     {version}")

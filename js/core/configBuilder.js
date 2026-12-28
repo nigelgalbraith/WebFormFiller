@@ -57,7 +57,7 @@ export function createFormDrafts(detected) {
         required: item.required === true
       },
       targets: [item.selector],
-      group: ""
+      group: item.group?.trim() || ""
     });
   }
   return Array.from(groups.values(), entry => entry.form);

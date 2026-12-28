@@ -48,7 +48,29 @@
     POPULATION_SETTLE_TIME: 0,
     POLL_INTERVAL: 150,
     RECOVERY_URL_REVOKE: 60000,
-    DEFAULT_WORKFLOW: 10000
+    DEFAULT_WORKFLOW: 10000,
+    TAB_DETECTION_TIMEOUT: 4000,
+    TAB_DETECTION_SETTLE: 300,
+    TAB_DETECTION_POLL: 100
+  });
+
+
+  // FIELD DETECTION
+  const DETECTION_SETTINGS = Object.freeze({
+    FIELD_SELECTOR: "input, textarea, select",
+    LABEL_EXCLUSIONS: "input, textarea, select, button, script, style",
+    FIELD_ATTRIBUTES: Object.freeze([
+      "name",
+      "data-testid",
+      "aria-label",
+      "placeholder"
+    ]),
+    TAB_SELECTOR: '[role="tab"], [data-bs-toggle="tab"], [data-toggle="tab"], [data-bs-toggle="pill"], [data-toggle="pill"], [role="tablist"] a[href^="#"]',
+    GROUP_SELECTOR: '[role="tabpanel"], .tab-pane, fieldset, section, [role="group"], [role="region"]',
+    PANEL_SELECTOR: '[role="tabpanel"], .tab-pane',
+    HEADING_SELECTOR: ":scope > :is(legend, h1, h2, h3, h4, h5, h6, [role=heading])",
+    ACTIVE_TAB_SELECTOR: 'li.tabsheet[role="tab"][aria-selected="true"][aria-controls]',
+    SCANNABLE_TAB_SELECTOR: 'li.tabsheet[role="tab"][aria-controls]'
   });
 
 
@@ -915,6 +937,7 @@
   // BUILDER MESSAGES
   const BUILDER_MESSAGES = Object.freeze({
     LOADING: "Loading tabs…",
+    CONFIRM_TAB_SCAN: "Scan all available tabs? Switching tabs may discard unsaved edits. Cancel scans only fields already loaded.",
     NO_TABS: "Open a website, then click Refresh Tabs.",
     REFRESH: "Click Refresh Tabs.",
     DETECTING: "Detecting fields…",
@@ -932,6 +955,8 @@
   // BUILDER ERRORS
   const BUILDER_ERRORS = Object.freeze({
     DETECTION: "Unable to detect fields on this page.",
+    TAB_SELECTION_FAILED: (name) => "Could not select tab " + name,
+    TAB_LIST_CHANGED: "The tab list changed during detection.",
     INVALID_OPTIONS: "Enter unique dropdown values with non-empty labels.",
     MISSING_OPTIONS: "Enter at least one dropdown option.",
     INVALID_DEFAULT: "The default must match a dropdown value.",
@@ -1105,6 +1130,7 @@
       PARSING,
       VALIDATION_MESSAGES,
       ERROR_MESSAGES,
+      DETECTION_SETTINGS,
       BUILDER_SETTINGS,
       BUILDER_ACTIONS,
       BUILDER_LABELS,
