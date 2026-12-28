@@ -143,7 +143,23 @@ export function buildTabSelectionPane(settings = {}, api) {
         invalidate(ERROR_MESSAGES.THE_TARGET_PAGE_HAS_CHANGED);
         return;
       }
-      const fields = await api.detectFields(tab);
+      // Switch to the website and restore the builder after detection
+      const builder = await browser.tabs.getCurrent();
+      if (!active()) return;
+      let fields;
+      try {
+        const website = await browser.tabs.update(tab.id, { active: true });
+        if (!active()) return;
+        if (website.url !== tab.url) {
+          invalidate(ERROR_MESSAGES.THE_TARGET_PAGE_HAS_CHANGED);
+          return;
+        }
+        fields = await api.detectFields(tab);
+      } finally {
+        if (Number.isInteger(builder?.id)) {
+          await browser.tabs.update(builder.id, { active: true }).catch(error => console.warn(error));
+        }
+      }
       if (!active()) return;
       const latest = await browser.tabs.get(tab.id);
       if (!active()) return;
