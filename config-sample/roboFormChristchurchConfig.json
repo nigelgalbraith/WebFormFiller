@@ -46,8 +46,7 @@
                             "type": "lookup",
                             "source": "christchurchStreets.csv",
                             "search_fields": [
-                                "Street",
-                                "Suburb"
+                                "Street"
                             ],
                             "display": "{Street}, {Suburb}, {City}, {Postcode}",
                             "ignore_leading_number": true,
