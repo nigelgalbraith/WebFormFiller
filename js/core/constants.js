@@ -1,6 +1,6 @@
 // SHARED CONSTANTS
 // Loaded by ES modules, Firefox background scripts and injected content scripts.
-// Keep this file free of imports and exports so all three contexts can execute it.
+// Use no static imports or exports. Only the application calls the lazy page loaders.
 (() => {
   "use strict";
   if (Object.prototype.hasOwnProperty.call(globalThis, "WebFormFillerConstants")) return;
@@ -986,19 +986,19 @@
   // PAGE REGISTRY
   const PAGE_REGISTRY = Object.freeze({
     [NAVIGATION_PAGES.FORM]: Object.freeze({
-      module: "./pages/formPage.js",
+      load: () => import("../pages/formPage.js"),
       initialise: "initFormPage"
     }),
     [NAVIGATION_PAGES.BUILDER]: Object.freeze({
-      module: "./pages/configBuilderPage.js",
+      load: () => import("../pages/configBuilderPage.js"),
       initialise: "initConfigBuilderPage"
     }),
     [NAVIGATION_PAGES.USER_GUIDE]: Object.freeze({
-      module: "./pages/helpPage.js",
+      load: () => import("../pages/helpPage.js"),
       initialise: "initHelpPage"
     }),
     [NAVIGATION_PAGES.CONFIG_GUIDE]: Object.freeze({
-      module: "./pages/helpPage.js",
+      load: () => import("../pages/helpPage.js"),
       initialise: "initHelpPage"
     })
   });

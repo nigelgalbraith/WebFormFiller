@@ -46,7 +46,7 @@ function getRequestedPage() {
 /** Loads and initialises a registered application page */
 async function loadPage(page) {
   const definition = PAGE_REGISTRY[page];
-  const pageModule = await import(definition.module);
+  const pageModule = await definition.load();
   const initialise = pageModule[definition.initialise];
   if (typeof initialise !== "function") {
     throw new Error(ERROR_MESSAGES.MISSING_PAGE_INITIALISER(definition.initialise));

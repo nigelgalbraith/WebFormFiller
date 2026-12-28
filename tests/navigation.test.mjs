@@ -11,8 +11,8 @@ globalThis.browser = {
 
 test("Every registered page exports the expected initialiser", async () => {
   for (const definition of Object.values(PAGE_REGISTRY)) {
-    const module = await import(new URL(definition.module, new URL("../js/app.js", import.meta.url)));
-    assert.equal(typeof module[definition.initialise], "function", definition.module);
+    const module = await definition.load();
+    assert.equal(typeof module[definition.initialise], "function", definition.initialise);
   }
 });
 
