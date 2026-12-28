@@ -151,14 +151,18 @@ button {
    Navigation Pane
    ========================= */
 .navigation-pane {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 0.75rem;
+  width: 100%;
   margin: 1rem 0 1.5rem;
 }
 
+.navigation-menu {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+.navigation-toggle,
 .navigation-button {
   display: inline-flex;
   align-items: center;
@@ -176,8 +180,32 @@ button {
   transition: transform 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
 }
 
-.navigation-pane .navigation-button {
-  width: clamp(9rem, 18vw, 12rem);
+.navigation-menu .navigation-button {
+  flex: 1 1 9rem;
+  max-width: 12rem;
+  overflow-wrap: anywhere;
+}
+
+.navigation-toggle::before {
+  content: "";
+  width: 1.25rem;
+  height: 2px;
+  background: currentColor;
+  box-shadow: 0 -0.375rem currentColor, 0 0.375rem currentColor;
+}
+
+.navigation-toggle[aria-expanded="true"] {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.navigation-toggle[aria-expanded="true"]::before {
+  box-shadow: none;
+}
+
+.navigation-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
 
 .navigation-button:not(:disabled):hover,
@@ -196,7 +224,6 @@ button {
   opacity: 0.4;
   cursor: not-allowed;
 }
-
 
 /* =========================
    Theme Toggle
@@ -597,7 +624,7 @@ input[type="radio"] {
   border-radius: 0.625rem;
   font: inherit;
   cursor: pointer;
-  transition: *background* 0.2s ease, border-color 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
 }
 
 .pane-host--website-selection .form-button:not(:disabled):hover {
@@ -1040,6 +1067,138 @@ input[type="radio"] {
 }
 
 /* =========================
+   Documentation
+   ========================= */
+.app:has(.help-content) {
+  max-width: 64rem;
+}
+
+.app:has(.help-content) .navigation-button[aria-current="page"] {
+  border-color: var(--accent);
+  color: var(--accent);
+  opacity: 1;
+  cursor: default;
+}
+
+.help-content {
+  width: 100%;
+  min-width: 0;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.help-content > :first-child {
+  margin-top: 0;
+}
+
+.help-content > :last-child {
+  margin-bottom: 0;
+}
+
+.help-content :is(h2, h3, h4) {
+  color: var(--text-strong);
+  text-align: left;
+  line-height: 1.3;
+  scroll-margin-top: 1rem;
+}
+
+.help-content h2 {
+  margin: 2rem 0 1rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border);
+  font-size: 1.4rem;
+}
+
+.help-content h3 {
+  margin: 1.5rem 0 0.75rem;
+  font-size: 1.1rem;
+}
+
+.help-content :is(ol, ul) {
+  padding-left: 1.5rem;
+}
+
+.help-content li + li {
+  margin-top: 0.4rem;
+}
+
+.help-content a {
+  color: var(--accent);
+  text-underline-offset: 0.2em;
+}
+
+.help-content a:hover {
+  text-decoration-thickness: 2px;
+}
+
+.help-content a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.help-content blockquote {
+  margin: 1rem 0;
+  padding: 0.85rem 1rem;
+  background: var(--surface-raised);
+  border-left: 4px solid var(--warning);
+  border-radius: 0.4rem;
+}
+
+/* =========================
+   Documentation Code
+   ========================= */
+.help-content code {
+  font-family: Consolas, monospace;
+  font-size: 0.95em;
+}
+
+.help-content :not(pre) > code {
+  background: var(--surface-raised);
+  padding: 0.1em 0.3em;
+  border-radius: 0.25rem;
+}
+
+.help-content pre {
+  overflow-x: auto;
+  padding: 1rem;
+  background: var(--surface-pressed);
+  border: 1px solid var(--border);
+  border-radius: 0.625rem;
+  line-height: 1.5;
+  white-space: pre;
+}
+
+/* =========================
+   Documentation Tables
+   ========================= */
+.help-content .markdown-table {
+  margin: 1rem 0;
+  overflow-x: auto;
+}
+
+.help-content table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+
+.help-content :is(th, td) {
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.help-content th {
+  color: var(--text-strong);
+  background: var(--surface-raised);
+}
+
+.help-content tbody tr:nth-child(even) {
+  background: var(--surface-pressed);
+}
+
+/* =========================
    Responsive Builder
    ========================= */
 @media (max-width: 760px) {
@@ -1066,14 +1225,24 @@ input[type="radio"] {
   }
 
   .navigation-pane {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.5rem;
+    width: 95%;
+    margin: 0.75rem 0 0;
   }
 
-  .navigation-pane .navigation-button {
+  .navigation-menu {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+  }
+
+  .navigation-toggle,
+  .navigation-menu .navigation-button {
     width: 100%;
-    padding: 0.5rem 0.75rem;
+    max-width: none;
+    min-height: 44px;
+    padding: 0.65rem 0.75rem;
+    font-size: 1rem;
   }
 
   .split {
@@ -1134,6 +1303,25 @@ input[type="radio"] {
   .split:has(#builder-website-tab) .workflow-actions > button,
   .password-dialog:has(label.form-row) .password-actions .form-button {
     padding: 0.65rem 0.4rem;
+  }
+
+  .app:has(.help-content) .navigation-pane {
+    width: 100%;
+  }
+
+  .pane.help-content {
+    width: 100%;
+    padding: 1rem;
+    font-size: 1.125rem;
+  }
+
+  .help-content table {
+    min-width: 30rem;
+    font-size: 1rem;
+  }
+
+  .help-content :is(th, td) {
+    padding: 0.5rem;
   }
 
   .footer {

@@ -2,7 +2,11 @@
 
 WebFormFiller is a free Firefox desktop extension for filling website forms from a separate tab. It requires no WebFormFiller account. The website’s own sign-in and access requirements still apply.
 
-**New in 1.1.0 — Config Builder** lets you detect fields on an open page, choose which ones to fill and export a reusable JSON configuration. You can build a basic form without writing JSON.
+**New in 1.1.1 — Offline help**
+
+Click **Help** to open the offline documentation in a separate tab without interrupting your current form or draft. Switch between the [User Guide](USER_GUIDE.md) and [Configuration Guide](CONFIGURATION.md) using the navigation buttons.
+
+**Config Builder** lets you detect fields on an open page, choose which ones to fill and export a reusable JSON configuration. You can build a basic form without writing JSON.
 
 - **Starting from scratch?** [Create a configuration](#create-a-configuration).
 - **Already have a JSON file?** [Fill a website form](#fill-a-website-form).
@@ -60,7 +64,7 @@ Choose the `lookup` field type. For a form with included fields named `street` a
 
 | Setting | Example |
 |---|---|
-| CSV filename | `ChristchurchStreets.csv` |
+| CSV filename | `christchurchStreets.csv` |
 | Search columns | `Street, Suburb` |
 | Display format | `{Street}, {Suburb}` |
 
@@ -96,7 +100,7 @@ Opening WebFormFiller does not run a workflow. Review any unfamiliar configurati
 | Form Filler | Return from the builder to load and use a configuration |
 | View Config | Inspect the loaded JSON without editing it |
 | Config Overview | Review mappings, lookups and workflow actions |
-| Config Help | Open the configuration guide on GitHub |
+| Help | Open the offline User Guide and Configuration Guide |
 | Theme | Switch between light and dark mode |
 | Website Config | Load or replace a JSON configuration |
 | Lookup Folder | Select the CSV folder when a form uses lookups |
@@ -142,7 +146,7 @@ With overwriting disabled, a conflicting existing value can stop the population 
 
 If every mapping is skipped, the workflow reports **No fields available to populate.**
 
-See the [Configuration Guide](https://github.com/nigelgalbraith/WebFormFiller/blob/main/CONFIGURATION.md) for JSON examples, field types, CSS selectors, lookups and workflows.
+See the [Configuration Guide](CONFIGURATION.md) for JSON examples, field types, CSS selectors, lookups and workflows.
 
 ## Remembering configurations
 
@@ -255,7 +259,7 @@ Configuration and lookup processing takes place locally. Theme preferences are s
 
 WebFormFiller keeps no history of entered form values and includes no analytics or telemetry.
 
-**Config Help** opens a public GitHub document.
+Both guides load from the installed extension. Reading them works offline. External links and sample downloads require internet access.
 
 **Websites can read populated fields before submission.** Use trusted configurations only on websites you are authorised to access.
 
@@ -291,7 +295,7 @@ Use **F12 → Console** or **Inspect** for troubleshooting.
 ### Supplied examples
 
 1. Open the [RoboForm test page](https://www.roboform.com/filling-test-all-fields).
-2. Launch WebFormFiller and load `config-sample/RoboFormChristchurchConfig.json`.
+2. Launch WebFormFiller and load `config-sample/roboFormChristchurchConfig.json`.
 3. Grant website access if requested and select the `lookups-sample/` folder.
 4. Enter sample data in **Customer Details**. The form selector is hidden for a single form.
 5. Type `123 Riccarton Road` into **Street Address** and choose a suggestion.
@@ -302,7 +306,7 @@ The sample **Fill Form** workflow does not submit the website form.
 
 Reload the same JSON to check that the lookup remains available.
 
-Load `config-sample/RoboFormNoLookupConfig.json` to check that **Lookup Folder** disappears.
+Load `config-sample/roboFormNoLookupConfig.json` to check that **Lookup Folder** disappears.
 
 Both examples share one remembered entry, so switching samples can replace the saved configuration.
 
@@ -334,9 +338,9 @@ Building the same version again overwrites its unsigned package.
 
 The packaging script does not read your Firefox profile or extension storage.
 
-It includes `manifest.json`, `index.html`, `README.md`, `LICENSE` and every file under `css/`, `extension/`, `js/`, `images/favicon/optimized/` and `images/icons/optimized/`.
+It includes `manifest.json`, `index.html`, `README.md`, `USER_GUIDE.md`, `CONFIGURATION.md`, `LICENSE` and every file under `css/`, `extension/`, `js/`, `images/favicon/optimized/` and `images/icons/optimized/`.
 
-The example configurations, sample CSV and configuration guide are available in the source repository. They are excluded from the extension package.
+The example configurations and sample CSV are available in the source repository and excluded from the extension package.
 
 Keep recovery keys, private configurations and customer records outside the repository.
 
@@ -357,7 +361,8 @@ For updates, retain the extension ID, increment the manifest version, rebuild an
 | Path | Contents |
 |---|---|
 | `index.html`, `manifest.json` | Application entry point and Firefox settings |
-| `js/core/` | Configuration, encryption, storage, lookups and workflows |
+| `USER_GUIDE.md`, `CONFIGURATION.md` | Offline user and configuration guides |
+| `js/core/` | Configuration, encryption, storage, lookups, workflows and Markdown rendering |
 | `js/pages/` | Form Filler, Config Builder, configuration viewer, overview and help |
 | `js/panes/` | Tab selection, field detection, mapping editor, password recovery, forms and status |
 | `extension/` | Background, field detection and website interaction scripts |
@@ -384,7 +389,7 @@ Only the image optimisation utility requires Pillow.
 
 ## Lookup Data Attribution
 
-`ChristchurchStreets.csv` is derived from Christchurch City Council's
+`christchurchStreets.csv` is derived from Christchurch City Council's
 [Street Address Full (OpenData)](https://opendata-christchurchcity.hub.arcgis.com/datasets/ChristchurchCity::street-address-full-opendata/explore)
 dataset, licensed under [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/).
 

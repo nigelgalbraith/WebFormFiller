@@ -1,11 +1,12 @@
 # WebFormFiller user guide
 
-**Version 1.1.0 · Firefox desktop**
+**Version 1.1.1 · Firefox desktop**
 
 WebFormFiller lets you enter details in a separate Firefox tab and fill a website form when you’re ready. It’s free and requires no WebFormFiller account. If a website requires sign-in, you’ll still need to sign in there.
 
 | What would you like to do? | Start here |
 |---|---|
+| Install the extension | [Install WebFormFiller](#install-webformfiller) |
 | See how it works with sample data | [Try your first form](#try-your-first-form) |
 | Set up a website yourself | [Build a configuration](#build-a-configuration) |
 | Use a JSON file you already have | [Fill a form](#fill-a-form) |
@@ -13,6 +14,10 @@ WebFormFiller lets you enter details in a separate Firefox tab and fill a websit
 | Stop loading files every time | [Remember a website](#remember-a-website) |
 | Get back into a locked configuration | [Manage your password](#manage-your-password) |
 | Fix a connection or mapping problem | [Troubleshooting](#troubleshooting) |
+
+Click **Help** to open this guide in a separate tab without interrupting your current form or draft. Use the navigation buttons to switch between the **User Guide** and [Configuration Guide](CONFIGURATION.md).
+
+Both guides work offline. Sample downloads and external websites require an internet connection.
 
 ## Install WebFormFiller
 
@@ -23,17 +28,21 @@ WebFormFiller lets you enter details in a separate Firefox tab and fill a websit
 
 If the release only lists source archives or an unsigned ZIP, see the [temporary installation instructions](https://github.com/nigelgalbraith/WebFormFiller#temporary-installation). Temporary installations are removed when Firefox restarts.
 
+[Back to top](#webformfiller-user-guide)
+
 ## Try your first form
 
 Use fictional information for this exercise. Websites can read the values you put into their fields before you submit the form.
 
-1. Download [RoboFormNoLookupConfig.json](https://github.com/nigelgalbraith/WebFormFiller/blob/main/config-sample/RoboFormNoLookupConfig.json) using GitHub’s **Download raw file** button. If you have the source folder, use the copy in `config-sample`.
+1. Download [roboFormNoLookupConfig.json](https://github.com/nigelgalbraith/WebFormFiller/blob/main/config-sample/roboFormNoLookupConfig.json) using GitHub’s **Download raw file** button. If you have the source folder, use the copy in `config-sample`.
 2. Open the [RoboForm test page](https://www.roboform.com/filling-test-all-fields). With that tab active, launch **Web Form Filler**. Keep both tabs open.
 3. Click **Load Configuration** and choose the JSON file. If **Connect** appears, click it and approve access to the test website.
 4. Under **Customer Details**, enter `Alex` for **First Name** and `Example` for **Last Name**. Leave **Remember Config** unticked for this test.
 5. Click **Fill Form**. Firefox should switch to the test page. Look for Alex and Example in the corresponding fields.
 
 The sample also supplies Christchurch as the default city and New Zealand as a fixed country. **Fill Form** in this sample does not submit the page. Return to WebFormFiller and press **Clear** to reset the extension form. Values already placed on the website remain there.
+
+[Back to top](#webformfiller-user-guide)
 
 ## Build a configuration
 
@@ -87,7 +96,9 @@ A new scan can replace your draft. If you’ve edited it, you’ll be asked firs
 | Keep several forms on one website | Include fields from each detected form. Give the forms recognisable names |
 | Fill only part of one form | Assign a mapping group and use it in a custom workflow. The generated **Fill Form** button fills all included mappings |
 
-Version 1.1.0 builds new configurations. To modify an existing JSON file while preserving custom sections or workflows, keep a backup and use the [Configuration Guide](https://github.com/nigelgalbraith/WebFormFiller/blob/main/CONFIGURATION.md).
+Config Builder creates new configurations. To modify an existing JSON file while preserving custom sections or workflows, keep a backup and use the [Configuration Guide](CONFIGURATION.md).
+
+[Back to top](#webformfiller-user-guide)
 
 ## Fill a form
 
@@ -101,14 +112,16 @@ Builder-generated workflows validate the form, fill the mapped fields and focus 
 
 By default, non-empty values can replace existing website values. Empty text is skipped. Zero and an unticked checkbox can still change a website field.
 
+[Back to top](#webformfiller-user-guide)
+
 ## Use a CSV lookup
 
 A lookup searches a local spreadsheet saved as CSV. Selecting a suggestion can fill several fields at once.
 
 ### Try the Christchurch example
 
-1. Download [RoboFormChristchurchConfig.json](https://github.com/nigelgalbraith/WebFormFiller/blob/main/config-sample/RoboFormChristchurchConfig.json) and [ChristchurchStreets.csv](https://github.com/nigelgalbraith/WebFormFiller/blob/main/lookups-sample/ChristchurchStreets.csv). Keep the CSV filename unchanged and put it in a dedicated folder.
-2. Launch WebFormFiller from the [test page](https://www.roboform.com/filling-test-all-fields), load the new JSON and click **Select Lookup Folder**. Select the folder, rather than an individual file.
+1. Download [roboFormChristchurchConfig.json](https://github.com/nigelgalbraith/WebFormFiller/blob/main/config-sample/roboFormChristchurchConfig.json) and [christchurchStreets.csv](https://github.com/nigelgalbraith/WebFormFiller/blob/main/lookups-sample/christchurchStreets.csv). Keep the CSV filename unchanged and put it in a dedicated folder.
+2. Launch WebFormFiller from the [test page](https://www.roboform.com/filling-test-all-fields), load the new JSON and click **Select Lookup Folder**. Select the folder containing the CSV file.
 3. Type `123 Riccarton Road` into **Street Address**. Use the arrow keys and Enter to choose a suggestion, or click one. Press Escape to close the list.
 4. Check the suburb, city and postcode. The sample keeps the house number. Riccarton Road has several entries, so check the postcode before filling.
 
@@ -118,7 +131,7 @@ In Config Builder, give four fields in the same form the IDs `address`, `suburb`
 
 | Setting | Example |
 |---|---|
-| CSV filename | `ChristchurchStreets.csv` |
+| CSV filename | `christchurchStreets.csv` |
 | Search columns | `Street, Suburb` |
 | Display format | `{Street}, {Suburb}, {City}, {Postcode}` |
 
@@ -131,7 +144,9 @@ City=city
 Postcode=postcode
 ```
 
-Save the mapping and export the JSON. Load the JSON and CSV folder in Form Filler. To reproduce the sample’s house-number handling, see the [advanced lookup settings](https://github.com/nigelgalbraith/WebFormFiller/blob/main/CONFIGURATION.md#5-csv-lookups).
+Save the mapping and export the JSON. Load the JSON and CSV folder in Form Filler. To reproduce the sample’s house-number handling, see the [advanced lookup settings](CONFIGURATION.md#5-csv-lookups).
+
+[Back to top](#webformfiller-user-guide)
 
 ## Remember a website
 
@@ -157,6 +172,8 @@ Manual loading works without a master password. To reuse a configuration and its
 
 Closing only the extension tab leaves the Firefox session unlocked. After restarting Firefox, unlock again to use remembered settings.
 
+[Back to top](#webformfiller-user-guide)
+
 ## Manage your password
 
 One master password and recovery key cover the remembered websites in this Firefox profile. Keep your original files backed up. A recovery key cannot restore a deleted profile or deleted settings.
@@ -169,6 +186,8 @@ One master password and recovery key cover the remembered websites in this Firef
 | You lost both | Check your backups before resetting. **Reset without key** permanently deletes all remembered sites and stored CSV copies in this profile |
 
 To start again after losing both, choose **Forgot password? → Reset without key**, type `RESET` and click **Delete all saved settings**. Reload the original JSON and CSV files afterwards.
+
+[Back to top](#webformfiller-user-guide)
 
 ## Troubleshooting
 
@@ -183,3 +202,5 @@ To start again after losing both, choose **Forgot password? → Reset without ke
 | A field goes to the wrong place | Stop filling. Check the selected form, address and selector. Detect the fields again if the website layout changed |
 
 For technical help, include the WebFormFiller version, Firefox version, exact error and steps to reproduce it. Remove customer information, private URLs and credentials from screenshots. Never send your master password or recovery key.
+
+[Back to top](#webformfiller-user-guide)

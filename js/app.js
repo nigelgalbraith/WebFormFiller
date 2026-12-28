@@ -1,7 +1,6 @@
 // IMPORTS
 import "./core/constants.js";
 import { el, clearHost } from "./core/helpers.js";
-import { isBuilderPage } from "./panes/navigationPane.js";
 
 // CONSTANTS
 const {
@@ -9,6 +8,8 @@ const {
   COMBINED_CLASSES,
   CSS_CLASSES,
   ERROR_MESSAGES,
+  NAVIGATION_PAGES,
+  PAGE_REGISTRY,
   STATUS_MESSAGES
 } = globalThis.WebFormFillerConstants;
 
@@ -30,18 +31,39 @@ function showApplicationMessage(message, className) {
 }
 
 
+// NAVIGATION
+/** Resolves the requested page and defaults to Form Filler */
+function getRequestedPage() {
+  const params = new URLSearchParams(window.location.search);
+  const page = params.get(APPLICATION.PAGE_PARAM);
+  if (page !== null && Object.hasOwn(PAGE_REGISTRY, page)) {
+    return page;
+  }
+  return NAVIGATION_PAGES.FORM;
+}
+
+
+/** Loads and initialises a registered application page */
+async function loadPage(page) {
+  const definition = PAGE_REGISTRY[page];
+  const pageModule = await import(definition.module);
+  const initialise = pageModule[definition.initialise];
+  if (typeof initialise !== "function") {
+    throw new Error(ERROR_MESSAGES.MISSING_PAGE_INITIALISER(definition.initialise));
+  }
+  await initialise(page);
+}
+
+
 // INITIALISE
-/** Loads only the requested page and defaults to Form Filler */
+/** Initialises the requested application page */
 async function initApp() {
   try {
-    showApplicationMessage(STATUS_MESSAGES.APPLICATION_LOADING, COMBINED_CLASSES.STARTUP_LOADING);
-    if (isBuilderPage()) {
-      const { initConfigBuilderPage } = await import("./pages/configBuilderPage.js");
-      await initConfigBuilderPage();
-    } else {
-      const { initFormPage } = await import("./pages/formPage.js");
-      await initFormPage();
-    }
+    showApplicationMessage(
+      STATUS_MESSAGES.APPLICATION_LOADING,
+      COMBINED_CLASSES.STARTUP_LOADING
+    );
+    await loadPage(getRequestedPage());
   } catch (error) {
     showApplicationMessage(
       STATUS_MESSAGES.APPLICATION_FAILURE(error.message),

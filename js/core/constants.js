@@ -9,6 +9,7 @@
   // APPLICATION
   const APPLICATION = Object.freeze({
     ROOT_ID: "app",
+    PAGE_PARAM: "page",
     TITLE: "Web Form Filler"
   });
 
@@ -268,7 +269,6 @@
   // BROWSER SETTINGS
   const BROWSER_SETTINGS = Object.freeze({
     CONTENT_SCRIPT_KEY: "__webFormFillerContentLoaded",
-    CONFIG_HELP_URL: "https://github.com/nigelgalbraith/WebFormFiller/blob/main/CONFIGURATION.md",
     SUPPORTED_WEBSITE_PROTOCOLS: Object.freeze(["http:", "https:"]),
     CONTENT_SCRIPT_FILES: Object.freeze([
       "js/core/constants.js",
@@ -286,7 +286,6 @@
   const EVENTS = Object.freeze({
     VIEW_CONFIG: "navigation:view-config",
     CONFIG_OVERVIEW: "navigation:config-overview",
-    CONFIG_HELP: "navigation:config-help",
     CONFIGURATION_CHANGED: "configuration:changed",
     LOOKUP_CHANGED: "lookup:changed",
     FORM_CHANGED: "form:changed",
@@ -459,7 +458,7 @@
     CONFIG_VIEWER_TITLE: "View Configuration",
     VIEW_CONFIG: "View Config",
     CONFIG_OVERVIEW: "Config Overview",
-    CONFIG_HELP: "Config Help",
+    HELP: "Help",
     APPLICATION_NAVIGATION: "Application navigation"
   });
 
@@ -741,6 +740,7 @@
     MAPPING_VALUE_MUST_BE_A_STRING: "Mapping value must be a string.",
     MASTER_PASSWORD_SETUP_IS_REQUIRED: "Master password setup is required.",
     MISSING_APPLICATION_ROOT: "Missing application root.",
+    MISSING_PAGE_INITIALISER: (name) => `Missing page initialiser: ${name}`,
     MISSING_APP_ROOT: "Missing #app root",
     MISSING_BUTTON_LABEL_IN: (formId) => `Missing button label in ${formId}.`,
     MISSING_CSS_SELECTOR: "Missing CSS selector.",
@@ -826,7 +826,7 @@
 
   // BUILDER SETTINGS
   const BUILDER_SETTINGS = Object.freeze({
-    PAGE_PARAM: "page",
+    PAGE_PARAM: APPLICATION.PAGE_PARAM,
     PAGE_NAME: "builder",
     TAB_ID: "builder-website-tab",
     TEXTAREA_ROWS: 3,
@@ -946,6 +946,121 @@
   });
 
 
+  // DOCUMENTATION SETTINGS
+  const HELP_SETTINGS = Object.freeze({
+    USER_PAGE: "help",
+    CONFIG_PAGE: "config-help",
+    USER_FILE: "USER_GUIDE.md",
+    CONFIG_FILE: "CONFIGURATION.md"
+  });
+
+
+  // DOCUMENTATION LABELS
+  const HELP_LABELS = Object.freeze({
+    USER_GUIDE: "User Guide",
+    CONFIG_GUIDE: "Configuration Guide",
+    NAVIGATION: "Documentation navigation",
+    CONTENTS: "Table of contents",
+    BACK_TO_TOP: "Back to top"
+  });
+
+
+  // DOCUMENTATION MESSAGES
+  const HELP_MESSAGES = Object.freeze({
+    LOADING: "Loading documentation…",
+    LOAD_FAILED: (file) => `Unable to load ${file}. Check that it is included in the extension.`,
+    EMPTY_FILE: (file) => `The documentation file ${file} is empty.`,
+    UNKNOWN_GUIDE: "The requested guide is unavailable."
+  });
+
+
+  // NAVIGATION PAGES
+  const NAVIGATION_PAGES = Object.freeze({
+    FORM: "",
+    BUILDER: BUILDER_SETTINGS.PAGE_NAME,
+    USER_GUIDE: HELP_SETTINGS.USER_PAGE,
+    CONFIG_GUIDE: HELP_SETTINGS.CONFIG_PAGE
+  });
+
+
+  // PAGE REGISTRY
+  const PAGE_REGISTRY = Object.freeze({
+    [NAVIGATION_PAGES.FORM]: Object.freeze({
+      module: "./pages/formPage.js",
+      initialise: "initFormPage"
+    }),
+    [NAVIGATION_PAGES.BUILDER]: Object.freeze({
+      module: "./pages/configBuilderPage.js",
+      initialise: "initConfigBuilderPage"
+    }),
+    [NAVIGATION_PAGES.USER_GUIDE]: Object.freeze({
+      module: "./pages/helpPage.js",
+      initialise: "initHelpPage"
+    }),
+    [NAVIGATION_PAGES.CONFIG_GUIDE]: Object.freeze({
+      module: "./pages/helpPage.js",
+      initialise: "initHelpPage"
+    })
+  });
+
+
+  // NAVIGATION MENU
+  const NAVIGATION_MENU = Object.freeze({
+    ID: "navigation-menu",
+    CLASS: "navigation-menu",
+    TOGGLE_CLASS: "navigation-toggle",
+    LABEL: "Menu",
+    OPEN_LABEL: "Open navigation menu",
+    CLOSE_LABEL: "Close navigation menu",
+    MOBILE_QUERY: "(max-width: 600px)"
+  });
+
+
+  // NAVIGATION ITEMS
+  const NAVIGATION_ITEMS = Object.freeze([
+    {
+      label: NAVIGATION_TEXT.VIEW_CONFIG,
+      pages: [NAVIGATION_PAGES.FORM],
+      event: EVENTS.VIEW_CONFIG,
+      requiresConfig: true
+    },
+    {
+      label: NAVIGATION_TEXT.CONFIG_OVERVIEW,
+      pages: [NAVIGATION_PAGES.FORM],
+      event: EVENTS.CONFIG_OVERVIEW,
+      requiresConfig: true
+    },
+    {
+      label: BUILDER_ACTIONS.CONFIG_BUILDER,
+      pages: [NAVIGATION_PAGES.FORM],
+      target: NAVIGATION_PAGES.BUILDER
+    },
+    {
+      label: BUILDER_ACTIONS.FORM_FILLER,
+      pages: [NAVIGATION_PAGES.BUILDER],
+      target: NAVIGATION_PAGES.FORM
+    },
+    {
+      label: NAVIGATION_TEXT.HELP,
+      pages: [NAVIGATION_PAGES.FORM, NAVIGATION_PAGES.BUILDER],
+      target: NAVIGATION_PAGES.USER_GUIDE,
+      newTab: true
+    },
+    {
+      label: HELP_LABELS.USER_GUIDE,
+      pages: [NAVIGATION_PAGES.USER_GUIDE, NAVIGATION_PAGES.CONFIG_GUIDE],
+      target: NAVIGATION_PAGES.USER_GUIDE
+    },
+    {
+      label: HELP_LABELS.CONFIG_GUIDE,
+      pages: [NAVIGATION_PAGES.USER_GUIDE, NAVIGATION_PAGES.CONFIG_GUIDE],
+      target: NAVIGATION_PAGES.CONFIG_GUIDE
+    }
+  ].map(item => Object.freeze({
+    ...item,
+    pages: Object.freeze(item.pages)
+  })));
+
   // PUBLISH
   Object.defineProperty(globalThis, "WebFormFillerConstants", {
     value: Object.freeze({
@@ -995,7 +1110,14 @@
       BUILDER_LABELS,
       MAPPING_LABELS,
       BUILDER_MESSAGES,
-      BUILDER_ERRORS
+      BUILDER_ERRORS,
+      HELP_SETTINGS,
+      HELP_LABELS,
+      HELP_MESSAGES,
+      NAVIGATION_PAGES,
+      PAGE_REGISTRY,
+      NAVIGATION_MENU,
+      NAVIGATION_ITEMS
     })
   });
 })();

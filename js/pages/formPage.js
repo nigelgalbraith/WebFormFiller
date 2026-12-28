@@ -15,7 +15,6 @@ import { buildWorkflowPane } from "../panes/workflowPane.js";
 import { buildStatusPane } from "../panes/statusPane.js";
 import { buildConfigOverviewPage } from "./configOverviewPage.js";
 import { buildConfigViewerPage } from "./configViewerPage.js";
-import { openConfigHelpPage } from "./configHelpPage.js";
 
 // CONSTANTS
 const {
@@ -338,10 +337,6 @@ export async function initFormPage() {
   lifecycle.add(events.on(
     EVENTS.CONFIG_OVERVIEW,
     configOverviewPage.open
-  ));
-  lifecycle.add(events.on(
-    EVENTS.CONFIG_HELP,
-    openConfigHelpPage
   ));
   if (EXTENSION?.tabs?.onRemoved) {
     EXTENSION.tabs.onRemoved.addListener(onTabRemoved);

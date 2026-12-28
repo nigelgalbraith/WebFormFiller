@@ -66,7 +66,9 @@ INCLUDE_FILES = (
     "manifest.json",
     "index.html",
     "LICENSE",
-    "README.md"
+    "README.md",
+    "USER_GUIDE.md",
+    "CONFIGURATION.md"
 )
 
 INCLUDE_DIRECTORIES = (

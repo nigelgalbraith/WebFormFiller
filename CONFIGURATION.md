@@ -1,7 +1,23 @@
 # Configuration Guide
 
+**Version 1.1.1 · Firefox desktop**
+
 WebFormFiller uses a JSON file to define one website and one or more forms.
 Each form has its own fields, mappings and workflow buttons. CSV lookups are optional.
+
+For a first configuration, follow [Build a configuration](USER_GUIDE.md#build-a-configuration). Use this reference to adjust an exported file or write your own JSON. Keep a backup before editing.
+
+### Contents
+
+- [1. Working example](#1-working-example)
+- [2. Configuration Structure](#2-configuration-structure)
+- [3. Field Types](#3-field-types)
+- [4. Field Mappings](#4-field-mappings)
+- [5. CSV Lookups](#5-csv-lookups)
+- [6. Workflow Buttons](#6-workflow-buttons)
+- [7. Workflow settings](#7-workflow-settings)
+- [8. Inspecting a configuration](#8-inspecting-a-configuration)
+- [9. Complete Examples](#9-complete-examples)
 
 ## 1. Working example
 
@@ -69,6 +85,8 @@ Later examples show individual parts to add to a configuration.
 }
 ```
 
+[Back to top](#configuration-guide)
+
 ## 2. Configuration Structure
 
 | Property | Purpose |
@@ -88,6 +106,21 @@ Every form needs at least one section, a `mappings` array and at least one butto
 
 To add another form, append a complete form object to `forms`.
 
+### From Config Builder to JSON
+
+| Builder control | JSON output |
+|---|---|
+| Website Tab | The full URL of the page scanned, including its query string and fragment |
+| Form name | The form’s `name` and the title of its generated section |
+| Field ID | The field’s `id` and its placeholder in a mapping, such as `{first_name}` |
+| CSS selectors | One entry in `targets` for each line |
+| Mapping group | The optional `group` on a mapping |
+| Include in configuration | Only ticked rows are exported. Forms with no included fields are omitted |
+
+**Save Mapping** updates the draft. **Export JSON** downloads a plain-text file. Check the URL, defaults and constants for private data before sharing it. CSV contents stay in separate files.
+
+To test your changes, save the edited file as UTF-8 JSON, return to **Form Filler** and choose **Load Configuration**. If you already remember a configuration for the same website, loading another file can replace its saved copy. See [Remember a website](USER_GUIDE.md#remember-a-website).
+
 ### Website matching
 
 Use an absolute HTTP or HTTPS `url`. WebFormFiller remembers one configuration per
@@ -101,6 +134,8 @@ Query parameter order matters. An unexpected redirect can prevent connection.
 Automatic restoration never opens a website tab. If the originating tab does not
 match, click **Connect** to open the configured page. A manual connection reuses
 the originating tab when it matches.
+
+[Back to top](#configuration-guide)
 
 ## 3. Field Types
 
@@ -174,13 +209,15 @@ an input field.
 }
 ```
 
+[Back to top](#configuration-guide)
+
 ## 4. Field Mappings
 
 Put mapping objects in the form's `mappings` array. A single placeholder such as
 `{email}` preserves the field value's type. Combined templates produce trimmed text.
 
 Every referenced field must exist in the same form. Conflicting values for the
-same selector cause an error. See Section 7 for empty-value handling.
+same selector cause an error. See [Empty values and overwriting](#empty-values-and-overwriting).
 
 ### Single Destination
 
@@ -258,6 +295,8 @@ match at least one mapping. Display the relevant website section before populati
 
 ### Finding CSS Selectors
 
+Start with **Config Builder → Detect Fields → Edit** to inspect a suggested selector. If the selector depends on the field’s position, check it again after a layout change. To find a more stable selector manually, follow these steps.
+
 1. Open the target website.
 2. Right-click the required field and select Inspect.
 3. Identify its HTML attributes.
@@ -277,12 +316,16 @@ website element.
 The selectors above are examples and must be adapted
 to the target website.
 
+[Back to top](#configuration-guide)
+
 ## 5. CSV Lookups
+
+For the builder walkthrough, see [Use a CSV lookup](USER_GUIDE.md#use-a-csv-lookup).
 
 Lookup fields provide autocomplete suggestions and can
 populate multiple fields from a selected CSV record.
 
-Example rows from `ChristchurchStreets.csv`
+Example rows from `christchurchStreets.csv`
 
 ```csv
 Street,Suburb,City,Postcode
@@ -297,7 +340,7 @@ Add this field to a section's `fields` array.
     "id": "address",
     "label": "Street Address",
     "type": "lookup",
-    "source": "ChristchurchStreets.csv",
+    "source": "christchurchStreets.csv",
     "search_fields": ["Street", "Suburb"],
     "display": "{Street}, {Suburb}, {City}, {Postcode}",
     "ignore_leading_number": true,
@@ -348,6 +391,8 @@ you select a valid folder. Saving a configuration without lookups removes the sa
 CSV copies for that origin. Original files remain unchanged.
 
 After editing a CSV on disk, select its folder again to refresh the loaded copy.
+
+[Back to top](#configuration-guide)
 
 ## 6. Workflow Buttons
 
@@ -510,6 +555,8 @@ and verify that both sections retain their values after switching.
 
 ### Fill and Submit
 
+> **This example can submit data.** Test the mappings with fictional values and remove the submit step until you have verified every destination. The default **Fill Form** button created by Config Builder has no submit step.
+
 ```json
 {
     "label": "Fill and Submit",
@@ -533,6 +580,8 @@ only want to fill the form and review it manually.
 
 Always verify the submit button selector and test
 the population workflow before enabling submission.
+
+[Back to top](#configuration-guide)
 
 ## 7. Workflow settings
 
@@ -580,22 +629,32 @@ If every mapping is skipped, `populate` reports **No fields available to populat
 A conflict can prevent the entire population step. Only enable empty-value
 overwriting if you intend to clear supported destination fields.
 
+[Back to top](#configuration-guide)
+
 ## 8. Inspecting a configuration
 
 - **View Config** displays the loaded JSON.
 - **Config Overview** displays field mappings, lookup settings and workflow actions.
-- **Config Help** opens this guide.
+- **Help** opens the offline documentation in a separate tab.
+- **User Guide** displays the [User Guide](USER_GUIDE.md).
+- **Configuration Guide** displays this technical reference.
 - **Theme** switches between light and dark mode.
 
-For encrypted storage, locking and password recovery, see the [README](README.md).
+Both guides are available offline in the extension. See [Manage your password](USER_GUIDE.md#manage-your-password) for recovery options.
+
+[Back to top](#configuration-guide)
 
 ## 9. Complete Examples
 
-- [RoboForm with Christchurch Lookup](config-sample/RoboFormChristchurchConfig.json)
-- [RoboForm without Lookup](config-sample/RoboFormNoLookupConfig.json)
-- [Christchurch Street Database](lookups-sample/ChristchurchStreets.csv)
+These links open the sample files on GitHub and require an internet connection. Use **Download raw file** to save a local copy.
+
+- [RoboForm with Christchurch Lookup](https://github.com/nigelgalbraith/WebFormFiller/blob/main/config-sample/roboFormChristchurchConfig.json)
+- [RoboForm without Lookup](https://github.com/nigelgalbraith/WebFormFiller/blob/main/config-sample/roboFormNoLookupConfig.json)
+- [Christchurch Street Database](https://github.com/nigelgalbraith/WebFormFiller/blob/main/lookups-sample/christchurchStreets.csv)
 
 Configurations and lookup files can be customised
 without rebuilding or reinstalling the extension.
 
 Keep private configurations, customer data and recovery keys outside public repositories.
+
+[Back to top](#configuration-guide)

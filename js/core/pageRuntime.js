@@ -3,9 +3,10 @@ import { buildAppShell } from "./appShell.js";
 import { createEventBus } from "./eventBus.js";
 import { createPageLifecycle } from "./pageLifecycle.js";
 import { createSharedState } from "./sharedState.js";
-import { initThemeToggle } from "../themeToggle.js";
+import { initThemeToggle } from "./themeToggle.js";
 import { buildNavigationPane } from "../panes/navigationPane.js";
 import { buildFooterPane } from "../panes/footerPane.js";
+
 
 // BUILD
 /** Creates the application runtime with shell, events, lifecycle and shared state */

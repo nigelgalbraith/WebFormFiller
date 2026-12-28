@@ -6,7 +6,6 @@ import { createFormDrafts, buildConfig, formatConfig } from "../core/configBuild
 import { buildTabSelectionPane } from "../panes/tabSelectionPane.js";
 import { buildFieldDetectionPane } from "../panes/fieldDetectionPane.js";
 import { showMappingEditor } from "../panes/mappingEditorPane.js";
-import { openConfigHelpPage } from "./configHelpPage.js";
 
 // CONSTANTS
 const {
@@ -16,7 +15,6 @@ const {
   BUILDER_MESSAGES,
   BUILDER_SETTINGS,
   CSS_CLASSES,
-  EVENTS,
   FIELD_TYPES
 } = globalThis.WebFormFillerConstants;
 
@@ -77,7 +75,7 @@ function downloadConfig(pageUrl, json) {
 /** Coordinates detection, mapping, preview and JSON export */
 export function initConfigBuilderPage() {
   const runtime = createPageRuntime({ pageTitle: BUILDER_LABELS.TITLE });
-  const { shell, events, lifecycle } = runtime;
+  const { shell, lifecycle } = runtime;
   const output = el("section", CSS_CLASSES.PANE);
   const source = el("p", CSS_CLASSES.FIELD_DESCRIPTION);
   const actions = el("div", CSS_CLASSES.WORKFLOW_ACTIONS);
@@ -175,7 +173,6 @@ export function initConfigBuilderPage() {
   preview.onclick = () => generate(false);
   download.onclick = () => generate(true);
   window.addEventListener("beforeunload", beforeUnload);
-  lifecycle.add(events.on(EVENTS.CONFIG_HELP, openConfigHelpPage));
   lifecycle.add(tabs.destroy);
   lifecycle.add(fields.destroy);
 
