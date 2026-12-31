@@ -9,7 +9,13 @@ import {
   getForms,
   loadLookupFiles
 } from "../core/configManager.js";
-import { isStorageUnlocked, lockStorage } from "../core/storageManager.js";
+import {
+  AUTO_LOCK,
+  getAutoLockMinutes,
+  setAutoLockMinutes,
+  isStorageUnlocked,
+  lockStorage
+} from "../core/storageManager.js";
 import {
   connectWebsite,
   detectRememberedWebsite,
@@ -111,6 +117,12 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
   const manage = button(BUTTON_LABELS.MANAGE_PASSWORD);
   const lock = button(BUTTON_LABELS.LOCK);
   const retry = button(BUTTON_LABELS.UNLOCK);
+  const autoLock = el("select", CSS_CLASSES.FORM_SELECT);
+  autoLock.id = autoLock.name = "auto-lock-minutes";
+  for (const option of AUTO_LOCK.OPTIONS) {
+    autoLock.add(new Option(option.label, String(option.minutes)));
+  }
+  autoLock.value = String(AUTO_LOCK.DEFAULT);
   const note = el("div", CSS_CLASSES.CONNECTION_STATUS);
   const connect = button(BUTTON_LABELS.CONNECT);
   const status = el("div", CSS_CLASSES.CONNECTION_STATUS);
@@ -127,6 +139,7 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
     json.node,
     csv.node,
     row(FORM_LABELS.CONFIGURATION_LOCK, "", lock, retry, note),
+    row("Auto-lock", autoLock.id, autoLock),
     row(FORM_LABELS.MASTER_PASSWORD, "", manage),
     formRow,
     row(FORM_LABELS.CONNECTION, "", status, connect),
@@ -142,6 +155,8 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
   let restoreUrl = null;
   let version = 0;
   let refreshId = 0;
+  let preferenceId = 0;
+  let preferenceReady = false;
 
 
   // CONTROLS
@@ -157,6 +172,7 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
     const locked = Boolean(restoreUrl) && !ready;
     remember.checked = saved || locked;
     remember.disabled = disabled || !ready;
+    autoLock.disabled = disabled || !preferenceReady;
     manage.disabled = disabled || !unlocked;
     lock.hidden = locked;
     lock.disabled = disabled || !unlocked;
@@ -307,6 +323,39 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
   }
 
 
+  // AUTOMATIC LOCKING
+  /** Reads the latest preference without allowing older requests to overwrite it */
+  async function refreshAutoLock() {
+    const id = ++preferenceId;
+    try {
+      const minutes = await getAutoLockMinutes();
+      if (destroyed || id !== preferenceId) return;
+      autoLock.value = String(minutes);
+      preferenceReady = true;
+    } catch (error) {
+      if (destroyed || id !== preferenceId) return;
+      preferenceReady = false;
+      autoLock.selectedIndex = -1;
+      events.emit(EVENTS.STATUS_CHANGED, {
+        message: error.message,
+        type: STATUS_TYPES.ERROR
+      });
+    }
+    controls();
+  }
+
+
+  /** Saves the selected timeout and restores the saved value if writing fails */
+  async function saveAutoLock() {
+    const minutes = Number(autoLock.value);
+    try {
+      await setAutoLockMinutes(minutes);
+    } finally {
+      if (!destroyed) await refreshAutoLock();
+    }
+  }
+
+
   // REMEMBERED SETTINGS
   /** Encrypts or removes the current website configuration and lookups */
   async function persist(active, enable) {
@@ -350,7 +399,9 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
     if (!active()) return;
     state.set(STATE_KEYS.TARGET_TAB, null);
     const result = await loadWebsite(active, file);
-    if (active() && result) await displayWebsite(active, result, false);
+    if (active() && result) {
+      await displayWebsite(active, result, false);
+    }
   }
 
 
@@ -383,6 +434,7 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
   }
 
 
+  // LOCKING
   /** Clears loaded configuration and lookup data when locked or reset */
   function clearLocked(reset = false) {
     if (destroyed) return;
@@ -407,8 +459,12 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
   }
 
 
-  /** Responds to password resets and encryption key changes across tabs */
+  /** Synchronises automatic locking, password resets and encryption keys across tabs */
   function storageChanged(changes, area) {
+    if (destroyed) return;
+    if (area === "local" && changes[AUTO_LOCK.PREFERENCE]) {
+      refreshAutoLock();
+    }
     if (
       area === "local" &&
       changes[STORAGE.HEADER] &&
@@ -462,6 +518,10 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
     const enable = remember.checked;
     run(active => persist(active, enable));
   };
+
+
+  /** Saves the selected automatic locking interval */
+  autoLock.onchange = () => run(saveAutoLock);
 
 
   /** Opens password and recovery key management */
@@ -538,6 +598,7 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
   connection();
   render();
   run(initialise);
+  refreshAutoLock();
 
 
   // CLEANUP
@@ -554,6 +615,7 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
     csv.input.onchange = null;
     select.onchange = null;
     remember.onchange = null;
+    autoLock.onchange = null;
     json.pick.onclick = null;
     csv.pick.onclick = null;
     manage.onclick = null;
@@ -562,5 +624,7 @@ export function buildWebsiteSelectionPane(settings = {}, api) {
     connect.onclick = null;
   }
 
+
+  // RESULT
   return { node: host, destroy };
 }

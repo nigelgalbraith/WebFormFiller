@@ -14,8 +14,7 @@ const {
   BUILDER_LABELS,
   BUILDER_MESSAGES,
   BUILDER_SETTINGS,
-  CSS_CLASSES,
-  FIELD_TYPES
+  CSS_CLASSES
 } = globalThis.WebFormFillerConstants;
 
 
@@ -33,21 +32,98 @@ async function detectFields(tab) {
 }
 
 
-// VALIDATION
-/** Prevents CSV lookups from targeting excluded fields */
-function validateLookups(config) {
-  for (const form of config.forms) {
-    const fields = form.sections.flatMap(section => section.fields);
-    const ids = new Set(fields.map(field => field.id));
-    for (const field of fields) {
-      if (field.type !== FIELD_TYPES.LOOKUP) continue;
-      for (const id of Object.values(field.populate || {})) {
-        if (!ids.has(id)) {
-          throw new Error(BUILDER_ERRORS.EXCLUDED_FIELD(id, field.label));
-        }
+// GENERATED MAPPING
+/** Groups included destinations by their shared Form Filler field */
+function collectMappings(drafts) {
+  const groups = new Map();
+  let count = 0;
+  for (const form of drafts) {
+    for (const row of form.rows) {
+      if (!row.included || !row.targets.length) continue;
+      const field = row.field;
+      if (!groups.has(field)) groups.set(field, []);
+      const tab = row.tabPath.map(item => item.name).join(" / ") ||
+        row.tabName || "—";
+      const name = row.standalone ?
+        BUILDER_LABELS.OUTSIDE_FORMS : row.formName || form.name;
+      for (const selector of row.targets) {
+        const id = row.websiteId && selector === "#" + CSS.escape(row.websiteId) ?
+          row.websiteId : selector;
+        groups.get(field).push({
+          id,
+          selector,
+          name,
+          tab
+        });
+        count++;
       }
     }
   }
+  return { groups, count };
+}
+
+
+/** Creates the read-only generated mapping overview */
+function buildMappingOverview() {
+  const node = el("section", CSS_CLASSES.PANE + " mapping-overview");
+  const title = renderHostTitle(node, BUILDER_LABELS.GENERATED_MAPPING);
+  const summary = el("p", CSS_CLASSES.FIELD_DESCRIPTION);
+  const table = el("table", CSS_CLASSES.OVERVIEW_TABLE + " mapping-table");
+  const header = el("tr");
+  title.append(el(
+    "small",
+    "mapping-read-only",
+    " · " + BUILDER_LABELS.READ_ONLY
+  ));
+  table.setAttribute("aria-label", BUILDER_LABELS.GENERATED_MAPPING);
+  for (const label of BUILDER_LABELS.MAPPING_COLUMNS) {
+    const cell = el("th", "", label);
+    cell.scope = "col";
+    header.append(cell);
+  }
+  table.createTHead().append(header);
+  node.append(summary, table);
+  node.hidden = true;
+  let previous = "";
+
+
+  /** Updates the overview when field names or destinations change */
+  function refresh(drafts) {
+    const { groups, count } = collectMappings(drafts);
+    node.hidden = !drafts.length;
+    const signature = JSON.stringify(Array.from(
+      groups,
+      ([field, targets]) => [field.id, field.label, targets]
+    ));
+    if (signature === previous) return;
+    previous = signature;
+    summary.textContent = count ?
+      BUILDER_MESSAGES.MAPPING_SUMMARY(groups.size, count) :
+      BUILDER_MESSAGES.EMPTY_MAPPING;
+    table.hidden = !count;
+    for (const body of Array.from(table.tBodies)) body.remove();
+    for (const [field, targets] of groups) {
+      const body = table.createTBody();
+      const heading = el("th", "", field.label);
+      heading.scope = "rowgroup";
+      heading.rowSpan = targets.length;
+      heading.append(el("div", CSS_CLASSES.FIELD_DESCRIPTION, field.id));
+      for (const [index, target] of targets.entries()) {
+        const row = el("tr");
+        if (index === 0) row.append(heading);
+        const website = el("code", "", target.id);
+        website.title = target.selector;
+        row.insertCell().append(website);
+        row.insertCell().textContent = target.name;
+        row.insertCell().textContent = target.tab;
+        body.append(row);
+      }
+    }
+  }
+
+
+  // RESULT
+  return { node, refresh };
 }
 
 
@@ -56,7 +132,9 @@ function validateLookups(config) {
 function downloadConfig(pageUrl, json) {
   const page = new URL(pageUrl);
   const name = (page.hostname + page.pathname).replace(/[^a-z0-9.-]+/gi, "_");
-  const file = new Blob([json + "\n"], { type: BUILDER_SETTINGS.JSON_MIME_TYPE });
+  const file = new Blob([json + "\n"], {
+    type: BUILDER_SETTINGS.JSON_MIME_TYPE
+  });
   const url = URL.createObjectURL(file);
   const link = el("a");
   link.href = url;
@@ -66,17 +144,23 @@ function downloadConfig(pageUrl, json) {
     link.click();
   } finally {
     link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), BUILDER_SETTINGS.URL_REVOKE_DELAY);
+    setTimeout(
+      () => URL.revokeObjectURL(url),
+      BUILDER_SETTINGS.URL_REVOKE_DELAY
+    );
   }
 }
 
 
 // PAGE
-/** Coordinates detection, mapping, preview and JSON export */
+/** Coordinates detection, shared fields, mapping overview and JSON generation */
 export function initConfigBuilderPage() {
-  const runtime = createPageRuntime({ pageTitle: BUILDER_LABELS.TITLE });
+  const runtime = createPageRuntime({
+    pageTitle: BUILDER_LABELS.TITLE
+  });
   const { shell, lifecycle } = runtime;
-  const output = el("section", CSS_CLASSES.PANE);
+  const overview = buildMappingOverview();
+  const output = el("section", CSS_CLASSES.PANE + " generated-json");
   const source = el("p", CSS_CLASSES.FIELD_DESCRIPTION);
   const actions = el("div", CSS_CLASSES.WORKFLOW_ACTIONS);
   const preview = el("button", CSS_CLASSES.FORM_BUTTON, BUILDER_ACTIONS.PREVIEW);
@@ -86,28 +170,41 @@ export function initConfigBuilderPage() {
   let drafts = [];
   let pageUrl = "";
   let dirty = false;
-  const fields = buildFieldDetectionPane({}, { onEdit, onChange });
-  const tabs = buildTabSelectionPane({}, { detectFields, onDetected });
-  renderHostTitle(output, BUILDER_LABELS.CONFIGURATION);
+  const fields = buildFieldDetectionPane({}, {
+    onEdit,
+    onChange
+  });
+  const tabs = buildTabSelectionPane({}, {
+    detectFields,
+    onDetected
+  });
+  renderHostTitle(output, BUILDER_LABELS.GENERATED_JSON);
   preview.type = download.type = "button";
   output.hidden = code.hidden = true;
   status.setAttribute("role", "status");
   actions.append(preview, download);
   output.append(source, actions, status, code);
-  shell.main.append(tabs.node, fields.node, output);
+  shell.main.append(
+    tabs.node,
+    fields.node,
+    overview.node,
+    output
+  );
 
 
   // DRAFTS
-  /** Replaces the current draft or clears it after an empty scan */
+  /** Creates a combined draft containing all detected tabs and website forms */
   function onDetected(tab, detected) {
+    if (lifecycle.isDestroyed()) return;
     if (dirty && !window.confirm(BUILDER_MESSAGES.REPLACE_DRAFT)) {
       status.textContent = BUILDER_MESSAGES.KEPT_DRAFT(pageUrl);
       return;
     }
-    drafts = createFormDrafts(detected);
+    drafts = createFormDrafts(detected, true);
     pageUrl = drafts.length ? tab.url : "";
     source.textContent = pageUrl ? BUILDER_MESSAGES.SOURCE(pageUrl) : "";
     fields.setDrafts(drafts);
+    overview.refresh(drafts);
     output.hidden = !drafts.length;
     dirty = false;
     clearPreview();
@@ -122,14 +219,15 @@ export function initConfigBuilderPage() {
   }
 
 
-  /** Tracks edits and selection changes */
+  /** Tracks changes and automatically updates the generated mapping */
   function onChange() {
     dirty = true;
     clearPreview();
+    overview.refresh(drafts);
   }
 
 
-  /** Applies saved edits only to the active draft */
+  /** Applies advanced field settings to the active draft */
   async function onEdit(form, row) {
     const saved = await showMappingEditor(form, row);
     if (!saved || lifecycle.isDestroyed() || !drafts.includes(form)) return;
@@ -139,13 +237,12 @@ export function initConfigBuilderPage() {
 
 
   // OUTPUT
-  /** Builds fresh JSON for either action */
+  /** Generates validated JSON from the current field selections */
   function generate(exportFile) {
     if (!drafts.length) return;
     clearPreview();
     try {
       const config = buildConfig(pageUrl, drafts);
-      validateLookups(config);
       const json = formatConfig(config);
       if (exportFile) {
         downloadConfig(pageUrl, json);
@@ -178,12 +275,18 @@ export function initConfigBuilderPage() {
 
 
   // CLEANUP
+  /** Releases page handlers, draft references and generated content */
   lifecycle.add(() => {
     window.removeEventListener("beforeunload", beforeUnload);
     preview.onclick = download.onclick = null;
     drafts = [];
     pageUrl = "";
+    source.textContent = "";
+    overview.refresh(drafts);
     clearPreview();
   });
+
+
+  // RESULT
   return runtime;
 }

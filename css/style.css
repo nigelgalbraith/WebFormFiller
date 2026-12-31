@@ -1,6 +1,7 @@
-/* =========================
-   Theme Tokens
-   ========================= */
+/* ==================================================
+   01. THEME TOKENS
+   ================================================== */
+
 :root {
   --bg: #0b0f17;
   --surface: #111827;
@@ -8,18 +9,23 @@
   --surface-pressed: #0e1524;
   --surface-button: #223044;
   --surface-button-muted: #1e293b;
+
   --text: #e5e7eb;
   --text-strong: #ffffff;
   --text-muted: #9ca3af;
   --text-soft: #e5e5e5;
   --text-inverse: #071018;
+
   --border: #1f2937;
   --accent: #06b6d4;
+
   --shadow-card: 0 6px 14px rgba(0, 0, 0, 0.35);
   --shadow-card-hover: 0 10px 20px rgba(0, 0, 0, 0.45);
+
   --success: #4ade80;
   --danger: #f87171;
   --warning: #fbbf24;
+
   color-scheme: dark;
 }
 
@@ -30,36 +36,51 @@ html[data-theme="light"] {
   --surface-pressed: #cbd5e1;
   --surface-button: #b6c2d1;
   --surface-button-muted: #e2e8f0;
+
   --text: #0b0f17;
   --text-strong: #000000;
   --text-muted: #4b5563;
   --text-soft: #1f2937;
   --text-inverse: #ffffff;
+
   --border: #9aa4b2;
   --accent: #2563eb;
+
   --shadow-card: 0 6px 14px rgba(0, 0, 0, 0.08);
   --shadow-card-hover: 0 10px 20px rgba(0, 0, 0, 0.12);
+
   --success: #2e7d32;
   --danger: #c62828;
   --warning: #9a4900;
+
   color-scheme: light;
 }
 
-/* =========================
-   Application Settings
-   ========================= */
+
+/* ==================================================
+   02. APPLICATION SETTINGS
+   ================================================== */
+
 :root {
   --font-family: system-ui, sans-serif;
   --font-size: 100%;
+
   --form-width: 60%;
   --label-width: clamp(8rem, 22%, 16rem);
   --config-control-width: clamp(13rem, 30%, 16rem);
   --field-gap: 0.85rem;
+
+  --builder-width: 90rem;
+  --builder-gap: clamp(0.5rem, 1vw, 1rem);
+  --detection-width: 66rem;
+  --mapping-width: 42rem;
 }
 
-/* =========================
-   Base / Reset
-   ========================= */
+
+/* ==================================================
+   03. BASE AND RESET
+   ================================================== */
+
 *,
 *::before,
 *::after {
@@ -98,9 +119,11 @@ button {
   display: none !important;
 }
 
-/* =========================
-   App Layout
-   ========================= */
+
+/* ==================================================
+   04. APPLICATION LAYOUT
+   ================================================== */
+
 .app {
   max-width: min(var(--form-width), 96vw);
   margin: 0 auto;
@@ -121,16 +144,18 @@ button {
   gap: 0.75rem;
 }
 
-/* =========================
-   Pane Shell (Shared)
-   ========================= */
+
+/* ==================================================
+   05. SHARED PANES
+   ================================================== */
+
 .pane {
+  width: 95%;
+  margin: 0 auto;
+  padding: clamp(1rem, 2vw, 2rem);
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 0.75rem;
-  padding: clamp(1rem, 2vw, 2rem);
-  width: 95%;
-  margin: 0 auto;
   box-shadow: var(--shadow-card);
 }
 
@@ -147,9 +172,15 @@ button {
   gap: var(--field-gap);
 }
 
-/* =========================
-   Navigation Pane
-   ========================= */
+.pane-host--form-section .form-grid {
+  margin-top: 0.75rem;
+}
+
+
+/* ==================================================
+   06. NAVIGATION
+   ================================================== */
+
 .navigation-pane {
   width: 100%;
   margin: 1rem 0 1.5rem;
@@ -169,15 +200,18 @@ button {
   justify-content: center;
   gap: 0.5rem;
   min-height: 2.75rem;
+  padding: 0.6rem 0.9rem;
   background: var(--surface);
   border: 2px solid var(--border);
-  border-radius: 12px;
-  padding: 0.6rem 0.9rem;
+  border-radius: 0.75rem;
   color: var(--text-strong);
   font-size: 0.95rem;
   font-weight: 600;
   cursor: pointer;
-  transition: transform 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease,
+    color 0.2s ease;
 }
 
 .navigation-menu .navigation-button {
@@ -191,7 +225,9 @@ button {
   width: 1.25rem;
   height: 2px;
   background: currentColor;
-  box-shadow: 0 -0.375rem currentColor, 0 0.375rem currentColor;
+  box-shadow:
+    0 -0.375rem currentColor,
+    0 0.375rem currentColor;
 }
 
 .navigation-toggle[aria-expanded="true"] {
@@ -225,9 +261,11 @@ button {
   cursor: not-allowed;
 }
 
-/* =========================
-   Theme Toggle
-   ========================= */
+
+/* ==================================================
+   07. THEME TOGGLE
+   ================================================== */
+
 .theme-toggle {
   color: var(--accent);
 }
@@ -242,9 +280,460 @@ button {
 }
 
 
-/* =========================
-   Configuration Dialogs
-   ========================= */
+/* ==================================================
+   08. SHARED FORM LAYOUT
+   ================================================== */
+
+.form-grid {
+  display: grid;
+  gap: var(--field-gap);
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: var(--label-width) minmax(0, 1fr);
+  align-items: center;
+  gap: 1rem;
+}
+
+.form-label {
+  color: var(--text-strong);
+  font-weight: 600;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.form-label.required::after {
+  content: " *";
+  color: var(--danger);
+}
+
+.field-container {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+
+/* ==================================================
+   09. SHARED FORM CONTROLS
+   ================================================== */
+
+.form-input,
+.form-select,
+.form-textarea {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 0.7rem 0.8rem;
+  background: var(--surface-raised);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 0.625rem;
+  font: inherit;
+  transition: border-color 0.2s ease;
+}
+
+.form-input::placeholder,
+.form-textarea::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+.form-input:focus,
+.form-select:focus,
+.form-textarea:focus {
+  border-color: var(--accent);
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.form-select {
+  cursor: pointer;
+}
+
+.form-textarea {
+  resize: vertical;
+  min-height: 6rem;
+}
+
+
+/* ---------- Read-Only and Disabled Controls ---------- */
+
+.form-input[readonly],
+.form-textarea[readonly],
+.form-input:disabled,
+.form-select:disabled,
+.form-textarea:disabled {
+  background: var(--surface-pressed);
+  color: var(--text-muted);
+}
+
+.form-input:disabled,
+.form-select:disabled,
+.form-textarea:disabled {
+  cursor: not-allowed;
+}
+
+
+/* ---------- Checkbox and Radio Controls ---------- */
+
+.checkbox-group,
+.radio-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  min-height: 2.5rem;
+}
+
+.checkbox-group label,
+.radio-group label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+
+/* ---------- Field Descriptions ---------- */
+
+.field-description {
+  display: block;
+  margin-top: 0.35rem;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+
+/* ---------- Field Validation ---------- */
+
+.form-input[aria-invalid="true"],
+.form-select[aria-invalid="true"],
+.form-textarea[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+.field-error {
+  display: block;
+  margin-top: 0.35rem;
+  color: var(--danger);
+  font-size: 0.875rem;
+}
+
+.field-error:empty {
+  display: none;
+}
+
+
+/* ==================================================
+   10. LOOKUP AND AUTOCOMPLETE
+   ================================================== */
+
+.lookup-container {
+  position: relative;
+  width: 100%;
+}
+
+.lookup-suggestions {
+  position: absolute;
+  top: calc(100% + 0.25rem);
+  left: 0;
+  right: 0;
+  z-index: 1000;
+  max-height: 16rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.625rem;
+  box-shadow: var(--shadow-card-hover);
+}
+
+.lookup-suggestions:empty {
+  display: none;
+}
+
+.lookup-option {
+  display: block;
+  width: 100%;
+  padding: 0.7rem 0.8rem;
+  background: var(--surface);
+  color: var(--text);
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.lookup-option:last-child {
+  border-bottom: none;
+}
+
+.lookup-option:hover,
+.lookup-option.active,
+.lookup-option[aria-selected="true"] {
+  background: var(--surface-button);
+  color: var(--text-strong);
+}
+
+
+/* ==================================================
+   11. WEBSITE SELECTION
+   ================================================== */
+
+.pane-host--website-selection .file-selection,
+.pane-host--website-selection .form-row > div:has(> #connection-status + .form-button:not([hidden])) {
+  display: grid;
+  grid-template-columns: var(--config-control-width) minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.pane-host--website-selection #connection-status + .form-button {
+  order: -1;
+}
+
+.pane-host--website-selection #form-select,
+.pane-host--website-selection #auto-lock-minutes {
+  width: 100%;
+  min-height: 3rem;
+  text-align: center;
+  text-align-last: center;
+}
+
+.pane-host--website-selection #auto-lock-minutes option {
+  text-align: center;
+}
+
+.pane-host--website-selection .form-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.7rem 0.8rem;
+  background: var(--surface-raised);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 0.625rem;
+  font: inherit;
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.pane-host--website-selection .form-button:not(:disabled):hover {
+  background: var(--surface-button);
+  border-color: var(--accent);
+}
+
+.pane-host--website-selection .form-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.pane-host--website-selection .form-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+
+/* ---------- Connection Status ---------- */
+
+.pane-host--website-selection .connection-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--text-muted);
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+
+.connection-status::before {
+  content: "";
+  width: 0.6rem;
+  height: 0.6rem;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.pane-host--website-selection .connected {
+  color: var(--success);
+}
+
+.pane-host--website-selection .disconnected {
+  color: var(--danger);
+}
+
+.pane-host--website-selection .connecting {
+  color: var(--warning);
+}
+
+#connection-status:has(+ button[hidden]) {
+  grid-column: 1 / -1;
+}
+
+
+/* ---------- Remembered Website Settings ---------- */
+
+.pane-host--website-selection .file-selection:has(> #remember-config) {
+  grid-template-columns: 0.6rem;
+  min-height: 2.75rem;
+}
+
+#remember-config {
+  justify-self: center;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+#remember-config:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+#remember-config:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+
+/* ==================================================
+   12. WORKFLOW AND ACTION BUTTONS
+   ================================================== */
+
+.workflow-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.workflow-button,
+:where(.field-detection-pane, .generated-json) .form-button,
+.mapping-editor .password-actions .form-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: clamp(9rem, 18vw, 12rem);
+  min-height: 2.75rem;
+  padding: 0.7rem 1.2rem;
+  background: var(--surface-button);
+  color: var(--text-strong);
+  border: 1px solid var(--border);
+  border-radius: 0.625rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+
+/* ---------- Secondary Buttons ---------- */
+
+.workflow-button.secondary,
+:where(.field-detection-pane, .generated-json) .form-button,
+.mapping-editor .password-actions .form-button[type="button"] {
+  background: var(--surface-button-muted);
+  color: var(--text);
+}
+
+
+/* ---------- Primary Buttons ---------- */
+
+.workflow-button.primary,
+.field-detection-pane .workflow-actions > .form-button:first-child,
+.generated-json .workflow-actions > .form-button:last-child,
+.mapping-editor .password-actions .form-button[type="submit"] {
+  background: var(--accent);
+  color: var(--text-inverse);
+  border-color: var(--accent);
+}
+
+
+/* ---------- Button States ---------- */
+
+.workflow-button:not(:disabled):hover,
+:where(.field-detection-pane, .generated-json) .form-button:not(:disabled):hover,
+.mapping-editor .password-actions .form-button:not(:disabled):hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-card-hover);
+}
+
+.workflow-button:active,
+:where(.field-detection-pane, .generated-json) .form-button:active,
+.mapping-editor .password-actions .form-button:active {
+  transform: translateY(0);
+}
+
+.workflow-button:focus-visible,
+:where(.field-detection-pane, .generated-json) .form-button:focus-visible,
+.mapping-editor .password-actions .form-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.workflow-button:disabled,
+:where(.field-detection-pane, .generated-json) .form-button:disabled,
+.mapping-editor .password-actions .form-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+
+/* ==================================================
+   13. APPLICATION STATUS
+   ================================================== */
+
+.status-message {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  text-align: center;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.status-message.info {
+  color: var(--accent);
+}
+
+.status-message.success {
+  color: var(--success);
+}
+
+.status-message.warning {
+  color: var(--warning);
+}
+
+.status-message.error {
+  color: var(--danger);
+}
+
+
+/* ==================================================
+   14. CONFIGURATION DIALOGS
+   ================================================== */
+
 .configuration-dialog {
   width: 90vw;
   max-height: 90vh;
@@ -312,9 +801,10 @@ button {
 }
 
 
-/* =========================
-   Configuration Overview
-   ========================= */
+/* ==================================================
+   15. CONFIGURATION OVERVIEW
+   ================================================== */
+
 .overview-form-title {
   margin: 1rem 0 0.75rem;
   font-size: 1.05rem;
@@ -327,6 +817,9 @@ button {
   font-size: 1rem;
   color: var(--accent);
 }
+
+
+/* ---------- Shared Tables ---------- */
 
 .overview-table {
   width: 100%;
@@ -369,6 +862,9 @@ button {
   font-family: monospace;
 }
 
+
+/* ---------- Overview Column Widths ---------- */
+
 .pane-host--lookup-overview .overview-table th,
 .pane-host--field-mapping .overview-table th:first-child:nth-last-child(2) {
   width: 35%;
@@ -384,473 +880,11 @@ button {
   width: 20%;
 }
 
-/* =========================
-   Shared Form Layout
-   ========================= */
-.form-grid {
-  display: grid;
-  gap: var(--field-gap);
-}
 
-.form-row {
-  display: grid;
-  grid-template-columns: var(--label-width) minmax(0, 1fr);
-  align-items: center;
-  gap: 1rem;
-}
+/* ==================================================
+   16. MASTER PASSWORD DIALOG
+   ================================================== */
 
-.form-label {
-  color: var(--text-strong);
-  font-weight: 600;
-  text-align: left;
-  overflow-wrap: anywhere;
-}
-
-.form-label.required::after {
-  content: " *";
-  color: var(--danger);
-}
-
-.field-container {
-  position: relative;
-  width: 100%;
-  min-width: 0;
-}
-
-/* =========================
-   Shared Form Controls
-   ========================= */
-.form-input,
-.form-select,
-.form-textarea {
-  display: block;
-  width: 100%;
-  min-width: 0;
-  background: var(--surface-raised);
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: 0.625rem;
-  padding: 0.7rem 0.8rem;
-  font: inherit;
-  transition: border-color 0.2s ease;
-}
-
-.form-input::placeholder,
-.form-textarea::placeholder {
-  color: var(--text-muted);
-  opacity: 1;
-}
-
-.form-input:focus,
-.form-select:focus,
-.form-textarea:focus {
-  border-color: var(--accent);
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-
-.form-select {
-  cursor: pointer;
-}
-
-.form-textarea {
-  resize: vertical;
-  min-height: 6rem;
-}
-
-/* =========================
-   Read-Only / Disabled Fields
-   ========================= */
-.form-input[readonly],
-.form-textarea[readonly],
-.form-input:disabled,
-.form-select:disabled,
-.form-textarea:disabled {
-  background: var(--surface-pressed);
-  color: var(--text-muted);
-}
-
-.form-input:disabled,
-.form-select:disabled,
-.form-textarea:disabled {
-  cursor: not-allowed;
-}
-
-/* =========================
-   Checkbox / Radio Controls
-   ========================= */
-.checkbox-group,
-.radio-group {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  min-height: 2.5rem;
-}
-
-.checkbox-group label,
-.radio-group label {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  cursor: pointer;
-}
-
-input[type="checkbox"],
-input[type="radio"] {
-  width: 1.1rem;
-  height: 1.1rem;
-  margin: 0;
-  accent-color: var(--accent);
-  cursor: pointer;
-}
-
-/* =========================
-   Field Descriptions
-   ========================= */
-.field-description {
-  display: block;
-  margin-top: 0.35rem;
-  color: var(--text-muted);
-  font-size: 0.875rem;
-}
-
-/* =========================
-   Field Validation
-   ========================= */
-.form-input[aria-invalid="true"],
-.form-select[aria-invalid="true"],
-.form-textarea[aria-invalid="true"] {
-  border-color: var(--danger);
-}
-
-.field-error {
-  display: block;
-  margin-top: 0.35rem;
-  color: var(--danger);
-  font-size: 0.875rem;
-}
-
-.field-error:empty {
-  display: none;
-}
-
-/* =========================
-   Lookup / Autocomplete
-   ========================= */
-.lookup-container {
-  position: relative;
-  width: 100%;
-}
-
-.lookup-suggestions {
-  position: absolute;
-  top: calc(100% + 0.25rem);
-  left: 0;
-  right: 0;
-  z-index: 1000;
-  max-height: 16rem;
-  margin: 0;
-  padding: 0;
-  overflow-y: auto;
-  list-style: none;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 0.625rem;
-  box-shadow: var(--shadow-card-hover);
-}
-
-.lookup-suggestions:empty {
-  display: none;
-}
-
-.lookup-option {
-  display: block;
-  width: 100%;
-  padding: 0.7rem 0.8rem;
-  background: var(--surface);
-  color: var(--text);
-  border-bottom: 1px solid var(--border);
-  text-align: left;
-  cursor: pointer;
-  overflow-wrap: anywhere;
-}
-
-.lookup-option:last-child {
-  border-bottom: none;
-}
-
-.lookup-option:hover,
-.lookup-option.active,
-.lookup-option[aria-selected="true"] {
-  background: var(--surface-button);
-  color: var(--text-strong);
-}
-
-/* =========================
-   Pane: Website Selection
-   ========================= */
-
-.pane-host--website-selection .file-selection,
-.pane-host--website-selection .form-row > div:has(> #connection-status + .form-button:not([hidden])) {
-  display: grid;
-  grid-template-columns: var(--config-control-width) minmax(0, 1fr);
-  align-items: center;
-  gap: 0.75rem;
-  min-width: 0;
-}
-
-.pane-host--website-selection #connection-status + .form-button {
-  order: -1;
-}
-
-.pane-host--website-selection #form-select {
-  width: 100%;
-  min-height: 3rem;
-  text-align: center;
-  text-align-last: center;
-}
-
-.pane-host--website-selection .form-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  min-height: 3rem;
-  padding: 0.7rem 0.8rem;
-  background: var(--surface-raised);
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: 0.625rem;
-  font: inherit;
-  cursor: pointer;
-  transition: background-color 0.2s ease, border-color 0.2s ease;
-}
-
-.pane-host--website-selection .form-button:not(:disabled):hover {
-  background: var(--surface-button);
-  border-color: var(--accent);
-}
-
-.pane-host--website-selection .form-button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-
-.pane-host--website-selection .form-button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.pane-host--website-selection .connection-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  color: var(--text-muted);
-  font-size: 0.95rem;
-  overflow-wrap: anywhere;
-}
-
-.connection-status::before {
-  content: "";
-  width: 0.6rem;
-  height: 0.6rem;
-  flex-shrink: 0;
-  border-radius: 50%;
-  background: currentColor;
-}
-
-.pane-host--website-selection .connected {
-  color: var(--success);
-}
-
-.pane-host--website-selection .disconnected {
-  color: var(--danger);
-}
-
-.pane-host--website-selection .connecting {
-  color: var(--warning);
-}
-
-/* =========================
-   Pane: Form Section
-   ========================= */
-.pane-host--form-section .form-grid {
-  margin-top: 0.75rem;
-}
-
-/* =========================
-   Pane: Workflow Actions
-   ========================= */
-.workflow-actions {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-}
-
-.workflow-button,
-:where(.split:has(#builder-website-tab)) .form-button,
-.password-dialog:has(label.form-row) .password-actions .form-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  width: clamp(9rem, 18vw, 12rem);
-  min-height: 2.75rem;
-  padding: 0.7rem 1.2rem;
-  background: var(--surface-button);
-  color: var(--text-strong);
-  border: 1px solid var(--border);
-  border-radius: 0.625rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
-}
-
-.workflow-button.primary,
-.split:has(#builder-website-tab) .pane:has(.overview-table) .workflow-actions > .form-button:first-child,
-.split:has(#builder-website-tab) .pane:has(.configuration-json) .workflow-actions > .form-button:last-child,
-.password-dialog:has(label.form-row) .password-actions .form-button[type="submit"] {
-  background: var(--accent);
-  color: var(--text-inverse);
-  border-color: var(--accent);
-}
-
-.workflow-button.secondary,
-.split:has(#builder-website-tab) .form-button,
-.password-dialog:has(label.form-row) .password-actions .form-button[type="button"] {
-  background: var(--surface-button-muted);
-  color: var(--text);
-}
-
-.workflow-button:not(:disabled):hover,
-:where(.split:has(#builder-website-tab)) .form-button:not(:disabled):hover,
-.password-dialog:has(label.form-row) .password-actions .form-button:not(:disabled):hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-card-hover);
-}
-
-.workflow-button:active,
-:where(.split:has(#builder-website-tab)) .form-button:active,
-.password-dialog:has(label.form-row) .password-actions .form-button:active {
-  transform: translateY(0);
-}
-
-.workflow-button:focus-visible,
-:where(.split:has(#builder-website-tab)) .form-button:focus-visible,
-.password-dialog:has(label.form-row) .password-actions .form-button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
-}
-
-.workflow-button:disabled,
-:where(.split:has(#builder-website-tab)) .form-button:disabled,
-.password-dialog:has(label.form-row) .password-actions .form-button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-/* =========================
-   Pane: Application Status
-   ========================= */
-.status-message {
-  margin: 0;
-  color: var(--text-muted);
-  font-size: 0.9rem;
-  line-height: 1.5;
-  text-align: center;
-  overflow-wrap: anywhere;
-  white-space: pre-line;
-}
-
-.status-message.info {
-  color: var(--accent);
-}
-
-.status-message.success {
-  color: var(--success);
-}
-
-.status-message.warning {
-  color: var(--warning);
-}
-
-.status-message.error {
-  color: var(--danger);
-}
-
-/* =========================
-   Footer
-   ========================= */
-.footer {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  width: 95%;
-  margin: 2rem auto;
-  padding: 1.5rem;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 0.75rem;
-  box-shadow: var(--shadow-card);
-  text-align: center;
-}
-
-.footer-icons {
-  display: flex;
-  justify-content: center;
-  gap: 1rem;
-  margin-bottom: 0.75rem;
-}
-
-.footer-icons img {
-  width: 2.25rem;
-  height: 2.25rem;
-  transition: transform 0.2s ease;
-}
-
-.footer-icons img:hover {
-  transform: scale(1.1);
-}
-
-[data-theme="light"] .footer-icons img {
-  filter: invert(1);
-}
-
-.footer p {
-  margin: 0;
-  color: var(--text-soft);
-  font-size: 0.9rem;
-}
-
-/* =========================
-   Remembered Website Settings
-   ========================= */
-.pane-host--website-selection .file-selection:has(> #remember-config) {
-  grid-template-columns: 0.6rem;
-  min-height: 2.75rem;
-}
-
-#remember-config {
-  justify-self: center;
-  width: 1.25rem;
-  height: 1.25rem;
-}
-
-#remember-config:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-#connection-status:has(+ button[hidden]) {
-  grid-column: 1 / -1;
-}
-
-/* =========================
-   Master Password Dialogue
-   ========================= */
 .password-dialog {
   width: min(34rem, 94vw);
   max-height: 90vh;
@@ -903,9 +937,14 @@ input[type="radio"] {
   color: var(--danger);
 }
 
-/* =========================
-   Recovery Key
-   ========================= */
+.password-dialog :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+
+/* ---------- Recovery Key ---------- */
+
 .password-dialog #saved-key,
 .password-dialog #recovery {
   font-family: ui-monospace, Consolas, monospace;
@@ -919,9 +958,9 @@ input[type="radio"] {
   user-select: all;
 }
 
-/* =========================
-   Password Actions
-   ========================= */
+
+/* ---------- Password Actions ---------- */
+
 .password-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -966,22 +1005,33 @@ input[type="radio"] {
   cursor: wait;
 }
 
-.password-dialog :focus-visible,
-#remember-config:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
 
-/* =========================
-   Configuration Builder
-   ========================= */
+/* ==================================================
+   17. CONFIG BUILDER LAYOUT
+   ================================================== */
+
 .app:has(#builder-website-tab) {
   width: 100%;
-  max-width: min(72rem, 100%);
+  max-width: var(--builder-width);
+  padding: var(--builder-gap);
 }
 
+.split:has(#builder-website-tab) > .pane {
+  width: 100%;
+  min-width: 0;
+  padding: var(--builder-gap);
+}
+
+.split:has(#builder-website-tab) .pane-title {
+  text-align: left;
+  margin-bottom: 0.75rem;
+}
+
+
+/* ---------- Builder Actions ---------- */
+
 .split:has(#builder-website-tab) .workflow-actions,
-.password-dialog:has(label.form-row) .password-actions {
+.mapping-editor .password-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   width: 100%;
@@ -991,17 +1041,25 @@ input[type="radio"] {
 }
 
 .split:has(#builder-website-tab) .workflow-actions > button,
-.password-dialog:has(label.form-row) .password-actions .form-button {
+.mapping-editor .password-actions .form-button {
   width: 100%;
   min-width: 0;
   padding-inline: 0.75rem;
   overflow-wrap: anywhere;
 }
 
+.split:has(#builder-website-tab) .field-detection-pane .workflow-actions {
+  max-width: 56rem;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+
+/* ---------- Builder Descriptions ---------- */
+
 .split:has(#builder-website-tab) .field-description {
+  margin: 0;
   text-align: center;
   overflow-wrap: anywhere;
-  margin: 0;
 }
 
 .split:has(#builder-website-tab) .pane > .field-description:not(:empty) {
@@ -1012,63 +1070,370 @@ input[type="radio"] {
   display: none;
 }
 
-.split:has(#builder-website-tab) .overview-table :is(th, td) {
-  vertical-align: middle;
-}
-
-.split:has(#builder-website-tab) .overview-table :is(th, td):first-child {
-  width: 6rem;
-  text-align: center;
-}
-
-.split:has(#builder-website-tab) .overview-table :is(th, td):last-child {
-  width: 8rem;
-  text-align: center;
-}
-
-.split:has(#builder-website-tab) .overview-table .form-button {
-  width: 100%;
-  max-width: 6rem;
-  padding-inline: 0.5rem;
-}
-
 .split:has(#builder-website-tab) .overview-table .field-description {
   text-align: left;
+}
+
+.field-detection-pane > .field-error:not(:empty) {
+  margin-block: 0.75rem;
+  color: var(--danger);
+  overflow-wrap: anywhere;
+}
+
+
+/* ---------- Builder Checkboxes ---------- */
+
+.detection-table input[type="checkbox"],
+.mapping-editor input[type="checkbox"] {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+
+
+/* ==================================================
+   18. CONFIG BUILDER TABS AND FORMS
+   ================================================== */
+
+.detection-tree {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--builder-gap);
+}
+
+.detection-tree details {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 0.65rem;
+  background: var(--surface);
+}
+
+.detection-tree summary {
+  padding: 0.8rem 1rem;
+  border-radius: inherit;
+  background: var(--surface-raised);
+  color: var(--text-strong);
+  font-weight: 600;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.detection-tree summary::marker,
+.detection-tree summary strong {
+  color: var(--accent);
+}
+
+.detection-tree summary strong {
+  margin-right: 0.5rem;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.detection-tree summary small,
+.mapping-read-only {
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.detection-tree summary:hover {
+  background: var(--surface-button-muted);
+}
+
+.detection-tree summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+}
+
+.detection-tree details[open] > summary {
+  border-radius: 0.65rem 0.65rem 0 0;
+  border-bottom: 1px solid var(--border);
+}
+
+
+/* ---------- Website Tabs ---------- */
+
+.detection-tab > summary {
+  font-size: 1.1rem;
+}
+
+.detection-tab > details {
+  margin: var(--builder-gap);
+}
+
+
+/* ---------- Standalone Website IDs ---------- */
+
+.detection-standalone > summary {
+  background: var(--surface-pressed);
+  color: var(--text);
+}
+
+
+/* ---------- Table Overflow ---------- */
+
+.detection-form,
+.detection-standalone,
+.mapping-overview {
+  overflow-x: auto;
+}
+
+
+/* ==================================================
+   19. FIELD DETECTION TABLE
+   ================================================== */
+
+.detection-table {
+  min-width: var(--detection-width);
+}
+
+.detection-table :is(th, td),
+.mapping-table :is(th, td) {
+  padding: 0.55rem 0.45rem;
+  vertical-align: middle;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.detection-table tr > :is(th, td) {
+  text-align: center;
+}
+
+.detection-table tr > :nth-child(-n+5):not(:first-child) {
+  text-align: left;
+}
+
+
+/* ---------- Column 1 - Include ---------- */
+
+.detection-table thead th:nth-child(1) {
+  width: 5rem;
+}
+
+
+/* ---------- Column 2 - Website ID ---------- */
+
+.detection-table thead th:nth-child(2) {
+  width: 17%;
+}
+
+
+/* ---------- Column 3 - Field Type ---------- */
+
+.detection-table thead th:nth-child(3) {
+  width: 7rem;
+}
+
+
+/* ---------- Column 4 - Form Filler Field ---------- */
+
+.detection-table thead th:nth-child(4) {
+  width: 22%;
+}
+
+
+/* ---------- Column 5 - Default Value ---------- */
+
+.detection-table thead th:nth-child(5) {
+  width: auto;
+}
+
+
+/* ---------- Column 6 - Required ---------- */
+
+.detection-table thead th:nth-child(6) {
+  width: 5.75rem;
+}
+
+
+/* ---------- Column 7 - Constant ---------- */
+
+.detection-table thead th:nth-child(7) {
+  width: 5.75rem;
+}
+
+
+/* ---------- Column 8 - Visible ---------- */
+
+.detection-table thead th:nth-child(8) {
+  width: 4.75rem;
+}
+
+
+/* ---------- Column 9 - Edit ---------- */
+
+.detection-table thead th:nth-child(9) {
+  width: 5rem;
+}
+
+
+/* ---------- Detection Rows ---------- */
+
+.detection-table tbody th {
+  background: transparent;
+  font-family: ui-monospace, monospace;
+  font-weight: 400;
+}
+
+.detection-table tbody tr:nth-child(even) > th {
+  background: var(--surface-raised);
+}
+
+.detection-table tbody tr:focus-within > :is(th, td),
+.detection-table tbody tr:hover > :is(th, td) {
+  background: var(--surface-button-muted);
+}
+
+.detection-table .field-description {
   color: var(--warning);
 }
 
-.split:has(#builder-website-tab) .configuration-json {
-  max-height: 55vh;
+
+/* ---------- Detection Controls ---------- */
+
+.detection-table :is(.form-input, .form-select, .form-textarea) {
+  max-width: 100%;
+  min-height: 2.25rem;
+  padding: 0.45rem;
+  border-radius: 0.4rem;
+  text-overflow: ellipsis;
 }
 
-.split:has(#builder-website-tab) input[type="checkbox"],
-.password-dialog label.form-row input[type="checkbox"] {
-  width: 1.2rem;
-  height: 1.2rem;
-  margin: 0;
-  accent-color: var(--accent);
-  cursor: pointer;
+.detection-table .form-textarea {
+  min-height: 3rem;
 }
 
-/* =========================
-   Mapping Editor
-   ========================= */
-.password-dialog:has(label.form-row) {
-  width: min(42rem, 94vw);
+.detection-table .form-button {
+  width: 100%;
+  max-width: 6rem;
+  min-height: 2.25rem;
+  padding: 0.35rem 0.5rem;
 }
 
-.password-dialog label.form-row:has(input[type="checkbox"]) {
+.detection-table input[type="checkbox"]:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+
+/* ==================================================
+   20. GENERATED MAPPING
+   ================================================== */
+
+.mapping-table {
+  min-width: var(--mapping-width);
+}
+
+
+/* ---------- Column 1 - Form Filler Field ---------- */
+
+.mapping-table thead th:nth-child(1) {
+  width: 25%;
+}
+
+
+/* ---------- Column 2 - Website ID ---------- */
+
+.mapping-table thead th:nth-child(2) {
+  width: 30%;
+}
+
+
+/* ---------- Column 3 - Website Form ---------- */
+
+.mapping-table thead th:nth-child(3) {
+  width: 25%;
+}
+
+
+/* ---------- Column 4 - Website Tab ---------- */
+
+.mapping-table thead th:nth-child(4) {
+  width: 20%;
+}
+
+
+/* ---------- Mapping Rows ---------- */
+
+.mapping-table tbody th {
+  background: var(--surface);
+}
+
+.mapping-table tbody:nth-of-type(even) tr > :is(th, td) {
+  background: var(--surface-raised);
+}
+
+.mapping-table tbody:nth-of-type(odd) tr > :is(th, td) {
+  background: var(--surface);
+}
+
+.split:has(#builder-website-tab) .mapping-table tbody .field-description {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 400;
+  margin-top: 0.2rem;
+}
+
+.mapping-table code {
+  color: var(--text);
+}
+
+
+/* ==================================================
+   21. ADVANCED MAPPING EDITOR
+   ================================================== */
+
+.password-dialog.mapping-editor {
+  width: min(56rem, 95vw);
+  max-height: 90dvh;
+}
+
+.mapping-editor .form-grid > .field-description {
+  overflow-wrap: anywhere;
+  color: var(--text-muted);
+}
+
+.mapping-editor label.form-row:has(input[type="checkbox"]) {
   grid-template-columns: minmax(0, 1fr) auto;
+  padding: 0.6rem 0.75rem;
+  border-radius: 0.5rem;
+  background: var(--surface-raised);
   cursor: pointer;
 }
 
-.password-dialog:has(label.form-row) .password-actions button:enabled:hover {
+.mapping-editor .password-status:empty {
+  display: none;
+}
+
+.mapping-editor .password-actions {
+  position: sticky;
+  bottom: 0;
+  background: var(--surface);
+  padding-block: 0.75rem;
+}
+
+.mapping-editor .password-actions button:enabled:hover {
   text-decoration: none;
 }
 
-/* =========================
-   Documentation
-   ========================= */
+
+/* ==================================================
+   22. GENERATED JSON
+   ================================================== */
+
+.generated-json .configuration-json {
+  max-height: 55vh;
+  margin-top: 0.75rem;
+  background: var(--bg);
+  tab-size: 4;
+  line-height: 1.55;
+}
+
+
+/* ==================================================
+   23. DOCUMENTATION
+   ================================================== */
+
 .app:has(.help-content) {
   max-width: 64rem;
 }
@@ -1144,9 +1509,9 @@ input[type="radio"] {
   border-radius: 0.4rem;
 }
 
-/* =========================
-   Documentation Code
-   ========================= */
+
+/* ---------- Documentation Code ---------- */
+
 .help-content code {
   font-family: Consolas, monospace;
   font-size: 0.95em;
@@ -1168,9 +1533,9 @@ input[type="radio"] {
   white-space: pre;
 }
 
-/* =========================
-   Documentation Tables
-   ========================= */
+
+/* ---------- Documentation Tables ---------- */
+
 .help-content .markdown-table {
   margin: 1rem 0;
   overflow-x: auto;
@@ -1198,31 +1563,154 @@ input[type="radio"] {
   background: var(--surface-pressed);
 }
 
-/* =========================
-   Responsive Builder
-   ========================= */
-@media (max-width: 760px) {
-  .split:has(#builder-website-tab) .pane > div:has(> .overview-table) {
-    overflow-x: auto;
+
+/* ==================================================
+   24. FOOTER
+   ================================================== */
+
+.footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 95%;
+  margin: 2rem auto;
+  padding: 1.5rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  box-shadow: var(--shadow-card);
+  text-align: center;
+}
+
+.footer-icons {
+  display: flex;
+  justify-content: center;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.footer-icons img {
+  width: 2.25rem;
+  height: 2.25rem;
+  transition: transform 0.2s ease;
+}
+
+.footer-icons img:hover {
+  transform: scale(1.1);
+}
+
+[data-theme="light"] .footer-icons img {
+  filter: invert(1);
+}
+
+.footer p {
+  margin: 0;
+  color: var(--text-soft);
+  font-size: 0.9rem;
+}
+
+
+/* ==================================================
+   25. RESPONSIVE LAYOUT
+   ================================================== */
+
+
+/* ---------- Desktop - 960px and Above ---------- */
+
+@media (min-width: 960px) {
+
+  /* Config Builder Website Selection */
+
+  .pane:has(#builder-website-tab) .form-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem);
+    align-items: center;
   }
 
-  .split:has(#builder-website-tab) .overview-table {
-    min-width: 42rem;
+  .pane:has(#builder-website-tab) .form-row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .pane:has(#builder-website-tab) .workflow-actions {
+    grid-area: 1 / 2;
+  }
+
+  .pane:has(#builder-website-tab) .field-description {
+    grid-column: 1 / -1;
   }
 }
 
-/* =========================
-   Responsive
-   ========================= */
+
+/* ---------- Mapping Editor - 768px and Above ---------- */
+
+@media (min-width: 768px) {
+
+  /* Two-Column Editor */
+
+  .password-dialog.mapping-editor .form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  /* Full-Width Editor Controls */
+
+  .mapping-editor .form-grid > :not(.form-row),
+  .mapping-editor .form-row:has(
+    [name="formName"],
+    [name="options"],
+    [name="targets"],
+    [name="populate"],
+    [name="display"]
+  ) {
+    grid-column: 1 / -1;
+  }
+}
+
+
+/* ---------- Tablet - 800px and Below ---------- */
+
+@media (max-width: 800px) {
+
+  /* Config Builder Actions */
+
+  .split:has(#builder-website-tab) .field-detection-pane .workflow-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* Nested Panes */
+
+  .detection-tab > details {
+    margin: 0.35rem;
+  }
+}
+
+
+/* ---------- Mobile - 600px and Below ---------- */
+
 @media (max-width: 600px) {
+
+  /* Application Settings */
+
   :root {
     --font-size: 81.25%;
   }
+
+  /* Application Layout */
 
   .app {
     max-width: 100%;
     padding: 0.5rem;
   }
+
+  .split {
+    gap: 0.5rem;
+  }
+
+  .pane {
+    width: 95%;
+    padding: 0.75rem;
+  }
+
+  /* Navigation */
 
   .navigation-pane {
     width: 95%;
@@ -1245,14 +1733,7 @@ input[type="radio"] {
     font-size: 1rem;
   }
 
-  .split {
-    gap: 0.5rem;
-  }
-
-  .pane {
-    width: 95%;
-    padding: 0.75rem;
-  }
+  /* Form Controls */
 
   .form-row {
     grid-template-columns: 32% minmax(0, 1fr);
@@ -1264,6 +1745,8 @@ input[type="radio"] {
   .form-textarea {
     padding: 0.6rem;
   }
+
+  /* Website Selection */
 
   .pane-host--website-selection .file-selection,
   .pane-host--website-selection .form-row > div:has(> #connection-status + .form-button:not([hidden])) {
@@ -1278,10 +1761,14 @@ input[type="radio"] {
     padding: 0.4rem;
   }
 
+  /* Password Dialog */
+
   .password-actions {
     grid-template-columns: minmax(0, 1fr);
     gap: 0.5rem;
   }
+
+  /* Workflow Actions */
 
   .workflow-actions {
     align-items: stretch;
@@ -1295,15 +1782,19 @@ input[type="radio"] {
     padding: 0.5rem 0.25rem;
   }
 
+  /* Config Builder */
+
   .split:has(#builder-website-tab) .workflow-actions,
-  .password-dialog:has(label.form-row) .password-actions {
+  .mapping-editor .password-actions {
     gap: 0.5rem;
   }
 
   .split:has(#builder-website-tab) .workflow-actions > button,
-  .password-dialog:has(label.form-row) .password-actions .form-button {
+  .mapping-editor .password-actions .form-button {
     padding: 0.65rem 0.4rem;
   }
+
+  /* Documentation */
 
   .app:has(.help-content) .navigation-pane {
     width: 100%;
@@ -1324,22 +1815,33 @@ input[type="radio"] {
     padding: 0.5rem;
   }
 
+  /* Footer */
+
   .footer {
     padding: 1rem;
     margin: 1rem auto;
   }
 }
 
+
+/* ---------- Small Mobile - 420px and Below ---------- */
+
 @media (max-width: 420px) {
+
+  /* Single-Column Actions */
+
+  .split:has(#builder-website-tab) .field-detection-pane .workflow-actions,
   .split:has(#builder-website-tab) .workflow-actions,
-  .password-dialog:has(label.form-row) .password-actions {
+  .mapping-editor .password-actions {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
-/* =========================
-   Accessibility
-   ========================= */
+
+/* ==================================================
+   26. ACCESSIBILITY
+   ================================================== */
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -854,6 +854,29 @@
     TEXTAREA_ROWS: 3,
     JSON_MIME_TYPE: "application/json",
     URL_REVOKE_DELAY: 60000,
+    GROUP_TYPES: Object.freeze({
+      TAB: "tab",
+      FORM: "form",
+      STANDALONE: "standalone"
+    }),
+    EXPANDED: Object.freeze({
+      TAB: true,
+      FORM: true,
+      STANDALONE: false
+    }),
+    FIELD_DEFAULTS: Object.freeze({
+      required: false,
+      constant: false,
+      visible: true,
+      checked: false
+    }),
+    DEFAULT_KEYS: Object.freeze({
+      [FIELD_TYPES.CHECKBOX]: "default",
+      [FIELD_TYPES.CONSTANT]: "value",
+      [FIELD_TYPES.DROPDOWN]: "default",
+      [FIELD_TYPES.RADIO]: "default"
+    }),
+    DEFAULT_KEY: "default",
     DETECTION_FILES: Object.freeze([
       "js/core/constants.js",
       "extension/websiteFields.js",
@@ -879,6 +902,9 @@
     SELECT_RECOMMENDED: "Select Recommended",
     DESELECT_ALL: "Deselect All",
     EDIT: "Edit",
+    NEW_FIELD: "New Form Filler field",
+    EXPAND_ALL: "Expand all",
+    COLLAPSE_ALL: "Collapse all",
     SAVE_MAPPING: "Save Mapping",
     PREVIEW: "Preview JSON",
     EXPORT: "Export JSON",
@@ -896,6 +922,41 @@
     DETECTED_FIELDS: "Detected Fields",
     CONFIGURATION: "Configuration",
     NEEDS_REVIEW: "Needs review",
+    TAB: "Tab",
+    FORM: "Form",
+    OUTSIDE_FORMS: "IDs outside forms",
+    UNNAMED_TAB: (index) => "Tab " + index,
+    UNNAMED_FORM: (index) => "Form " + index,
+    TAB_COUNT: (count) => count + (count === 1 ? " tab" : " tabs"),
+    FORM_COUNT: (count) => count + (count === 1 ? " form" : " forms"),
+    ID_COUNT: (count) => count + (count === 1 ? " ID" : " IDs"),
+    NO_DEFAULT: "No default",
+    EDIT_OPTIONS: "Edit to add options",
+    DEFAULT_FOR: (name) => "Default for " + name,
+    FIELD_FOR: (name) => "Form Filler field for " + name,
+    REQUIRED_FOR: (name) => "Required for " + name,
+    CONSTANT_FOR: (name) => "Use a constant for " + name,
+    VISIBLE_FOR: (name) => "Show " + name + " in Form Filler",
+    GENERATED_MAPPING: "Generated mapping",
+    READ_ONLY: "Read-only",
+    GENERATED_JSON: "Generated JSON",
+    DETECTION_COLUMNS: Object.freeze([
+      "Include",
+      "Website ID",
+      "Type",
+      "Form Filler field",
+      "Default",
+      "Required",
+      "Constant",
+      "Visible",
+      "Edit"
+    ]),
+    MAPPING_COLUMNS: Object.freeze([
+      "Form Filler field",
+      "Website ID",
+      "Website form",
+      "Tab"
+    ]),
     CHOOSE_TYPE: "Choose type",
     COLUMNS: Object.freeze([
       "Include",
@@ -913,6 +974,11 @@
   // MAPPING EDITOR
   const MAPPING_LABELS = Object.freeze({
     TITLE: "Edit Mapping",
+    ADVANCED: "Advanced field settings",
+    SHARED_FIELD: "Form Filler field",
+    CONSTANT: "Constant",
+    VISIBLE: "Visible in Form Filler",
+    DETECTED_OPTIONS: "Detected dropdown options",
     ACCESSIBLE_TITLE: "Edit mapping",
     FORM_NAME: "Form name",
     LABEL: "Field label",
@@ -937,6 +1003,11 @@
   // BUILDER MESSAGES
   const BUILDER_MESSAGES = Object.freeze({
     LOADING: "Loading tabs…",
+    SELECTED_IDS: (count, total) => count + " of " + total + (total === 1 ? " ID selected" : " IDs selected"),
+    MAPPING_SUMMARY: (fields, targets) =>
+      fields + (fields === 1 ? " Form Filler field populates " : " Form Filler fields populate ") +
+      targets + (targets === 1 ? " website field" : " website fields"),
+    EMPTY_MAPPING: "Select website fields to see the generated mapping.",
     CONFIRM_TAB_SCAN: "Scan all available tabs? Switching tabs may discard unsaved edits. Cancel scans only fields already loaded.",
     NO_TABS: "Open a website, then click Refresh Tabs.",
     REFRESH: "Click Refresh Tabs.",
@@ -954,6 +1025,10 @@
 
   // BUILDER ERRORS
   const BUILDER_ERRORS = Object.freeze({
+    INCOMPATIBLE_FIELD: (name) => "The selected field type is incompatible with " + name + ".",
+    CONFLICTING_DEFAULTS: (name) => "Choose one default for the shared field " + name + ".",
+    INVALID_OPTION: (name) => "Choose an available option for " + name + ".",
+    MISSING_CONSTANT: (name) => "Enter a fixed value for " + name + ".",
     DETECTION: "Unable to detect fields on this page.",
     TAB_SELECTION_FAILED: (name) => "Could not select tab " + name,
     TAB_LIST_CHANGED: "The tab list changed during detection.",

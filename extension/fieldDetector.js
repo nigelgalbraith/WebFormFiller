@@ -82,13 +82,17 @@
   function getSelector(element) {
     if (element.id) {
       const selector = "#" + CSS.escape(element.id);
-      if (matchesOnly(selector, element)) return { selector, positional: false };
+      if (matchesOnly(selector, element)) {
+        return { selector, positional: false };
+      }
     }
     for (const attribute of DETECTION_SETTINGS.FIELD_ATTRIBUTES) {
       const text = element.getAttribute(attribute);
       if (!text) continue;
       const selector = element.localName + "[" + attribute + '="' + CSS.escape(text) + '"]';
-      if (matchesOnly(selector, element)) return { selector, positional: false };
+      if (matchesOnly(selector, element)) {
+        return { selector, positional: false };
+      }
     }
     const selector = getPath(element);
     if (!matchesOnly(selector, element)) return null;
@@ -111,9 +115,11 @@
   /** Reads names from linked labels, including tab buttons */
   function groupName(node) {
     const ids = node.getAttribute("aria-labelledby") || "";
-    const referenced = ids.split(/\s+/).filter(Boolean)
+    const referenced = ids.split(/\s+/)
+      .filter(Boolean)
       .map(id => document.getElementById(id)?.textContent?.trim())
-      .filter(Boolean).join(" ");
+      .filter(Boolean)
+      .join(" ");
     return referenced || node.getAttribute("aria-label")?.trim() || "";
   }
 
@@ -123,8 +129,11 @@
     const groups = new Map();
     const tabs = DETECTION_SETTINGS.TAB_SELECTOR;
     for (const tab of document.querySelectorAll(tabs)) {
-      const target = tab.getAttribute("data-bs-target") || tab.getAttribute("data-target") || tab.getAttribute("href") || "";
-      const id = tab.getAttribute("aria-controls")?.trim() || (target.startsWith("#") ? target.slice(1) : "");
+      const target = tab.getAttribute("data-bs-target") ||
+        tab.getAttribute("data-target") ||
+        tab.getAttribute("href") || "";
+      const id = tab.getAttribute("aria-controls")?.trim() ||
+        (target.startsWith("#") ? target.slice(1) : "");
       const panel = id && document.getElementById(id);
       const name = groupName(tab) || tab.textContent.trim() || tab.title;
       if (panel && name) groups.set(panel, { name, panel: true });
@@ -135,7 +144,7 @@
       const panel = node.matches(DETECTION_SETTINGS.PANEL_SELECTOR);
       const heading = node.querySelector(DETECTION_SETTINGS.HEADING_SELECTOR);
       const name = groupName(node) || labelText(heading) || (panel ? node.id : "");
-      if (name) groups.set(node, { name, panel });
+      if (name || panel) groups.set(node, { name, panel });
     }
     return groups;
   }
@@ -158,7 +167,9 @@
   function inHiddenPanel(element, groups) {
     for (let node = element; node; node = node.parentElement) {
       const style = getComputedStyle(node);
-      const hidden = node.hidden || style.display === "none" || style.opacity === "0" ||
+      const hidden = node.hidden ||
+        style.display === "none" ||
+        style.opacity === "0" ||
         node.getAttribute("aria-hidden") === "true" ||
         (style.visibility !== "visible" && node.parentElement &&
           getComputedStyle(node.parentElement).visibility === "visible");
@@ -169,33 +180,82 @@
 
 
   // PASS 2 - FIELDS
-  /** Returns field metadata for the specified document or panel */
+  /** Returns the complete tab hierarchy containing a website field */
+  function getTabPath(element, groups) {
+    const path = [];
+    for (let node = element.parentElement; node; node = node.parentElement) {
+      const group = groups.get(node);
+      if (!group?.panel && !node.matches(DETECTION_SETTINGS.PANEL_SELECTOR)) continue;
+      const id = node.id || getPath(node);
+      const name = group?.name || node.id ||
+        BUILDER_LABELS.UNNAMED_TAB(path.length + 1);
+      path.unshift({
+        id,
+        name: name.replace(/\s+/g, " ").trim()
+      });
+    }
+    return path;
+  }
+
+
+  /** Extracts available dropdown values and displayed labels */
+  function getOptions(element) {
+    if (!(element instanceof HTMLSelectElement)) return [];
+    return Array.from(element.options)
+      .filter(option => !option.matches(":disabled") && option.value.trim() !== "")
+      .map(option => ({
+        value: option.value,
+        label: option.label.trim() || option.value
+      }));
+  }
+
+
+  /** Detects website fields, forms, standalone controls and tab hierarchy */
   function detectFields(root = document) {
     const groups = detectGroups();
     const fields = [];
     const forms = Array.from(document.forms);
     for (const element of root.querySelectorAll(DETECTION_SETTINGS.FIELD_SELECTOR)) {
-      if (!isSupportedField(element)) continue;
+      if (!isSupportedField(element) || element.matches(":disabled") || element.readOnly) continue;
       const group = findGroup(element, groups);
       const inactive = !isVisible(element);
       if (inactive && (!group?.panel || !inHiddenPanel(element, groups))) continue;
-      if (element.matches(":disabled") || element.readOnly) continue;
       const target = getSelector(element);
       if (!target) continue;
       const form = element.form;
+      const formIndex = form ? forms.indexOf(form) : -1;
+      const tabPath = getTabPath(element, groups);
+      const tab = tabPath.at(-1);
       const type = getFieldType(element);
-      const combobox = element.getAttribute("role") === "combobox";
+      const options = getOptions(element);
+      const reviewOptions = type === FIELD_TYPES.DROPDOWN &&
+        (!options.length || new Set(options.map(option => option.value)).size !== options.length);
       fields.push({
-        group: group?.name.replace(/\s+/g, " ").trim() || "",
+        websiteId: element.id || "",
+        tabPath,
+        tabId: tab?.id || "",
+        tabName: tab?.name || "",
+        standalone: !form,
+        formIndex,
+        formId: form?.getAttribute("id") || "",
+        formName: form ? groupName(form) ||
+          form.getAttribute("name") ||
+          form.getAttribute("id") ||
+          BUILDER_LABELS.UNNAMED_FORM(formIndex + 1) : "",
+        group: tab?.name || group?.name.replace(/\s+/g, " ").trim() || "",
         label: getLabel(element, fields.length + 1),
         type,
         websiteType: element.type,
+        options,
         selector: target.selector,
         positional: target.positional,
-        required: element.required || element.getAttribute("aria-required") === "true",
-        formIndex: form ? forms.indexOf(form) : -1,
-        formName: form ? form.getAttribute("name") || form.getAttribute("id") || "" : "",
-        needsReview: inactive || target.positional || type === null || combobox
+        required: element.required ||
+          element.getAttribute("aria-required") === "true",
+        needsReview: inactive ||
+          target.positional ||
+          type === null ||
+          reviewOptions ||
+          element.getAttribute("role") === "combobox"
       });
     }
     return fields;
@@ -226,25 +286,32 @@
             attributes: true
           });
         }
-        if (current && tab.getAttribute("aria-selected") === "true" && isVisible(current)) {
+        if (current &&
+            tab.getAttribute("aria-selected") === "true" &&
+            isVisible(current)) {
           if (!collect) return [];
           if (current.getAttribute("aria-busy") !== "true" &&
               current.querySelector(DETECTION_SETTINGS.FIELD_SELECTOR) &&
-              Date.now() - lastChange >= TIMEOUTS.TAB_DETECTION_SETTLE) return detectFields(current);
+              Date.now() - lastChange >= TIMEOUTS.TAB_DETECTION_SETTLE) {
+            return detectFields(current);
+          }
         }
-        await new Promise(resolve => setTimeout(resolve, TIMEOUTS.TAB_DETECTION_POLL));
+        await new Promise(resolve =>
+          setTimeout(resolve, TIMEOUTS.TAB_DETECTION_POLL)
+        );
       }
       if (tab.getAttribute("aria-selected") !== "true") {
         throw new Error(BUILDER_ERRORS.TAB_SELECTION_FAILED(tab.textContent.trim()));
       }
-      return collect && panel?.isConnected && isVisible(panel) ? detectFields(panel) : [];
+      return collect && panel?.isConnected && isVisible(panel) ?
+        detectFields(panel) : [];
     } finally {
       observer.disconnect();
     }
   }
 
 
-  /** Scans the available React tabs and restores the original selection */
+  /** Scans available tabs and restores the original selection */
   async function detectAllFields() {
     const fields = detectFields();
     const selected = document.querySelector(DETECTION_SETTINGS.ACTIVE_TAB_SELECTOR);
@@ -252,22 +319,29 @@
     if (!list || !isVisible(selected)) return fields;
     const tabs = Array.from(list.children).filter(tab => {
       if (!tab.matches(DETECTION_SETTINGS.SCANNABLE_TAB_SELECTOR) ||
-          tab.getAttribute("aria-disabled") === "true" || !isVisible(tab)) return false;
+          tab.getAttribute("aria-disabled") === "true" ||
+          !isVisible(tab)) return false;
       const panel = document.getElementById(tab.getAttribute("aria-controls"));
       return panel?.getAttribute("role") === "tabpanel" &&
         panel.getAttribute("aria-labelledby") === tab.id;
     });
     if (!tabs.includes(selected) || tabs.length < 2) return fields;
     if (!window.confirm(BUILDER_MESSAGES.CONFIRM_TAB_SCAN)) return fields;
-    const seen = new Set(fields.map(field => field.selector));
+    const key = field => JSON.stringify([
+      field.tabPath.map(tab => tab.id),
+      field.selector
+    ]);
+    const seen = new Map(fields.map((field, index) => [key(field), index]));
     try {
       for (const tab of tabs) {
         if (tab === selected) continue;
-        if (!tab.isConnected) throw new Error(BUILDER_ERRORS.TAB_LIST_CHANGED);
+        if (!tab.isConnected) {
+          throw new Error(BUILDER_ERRORS.TAB_LIST_CHANGED);
+        }
         for (const field of await scanTab(tab, true)) {
-          if (seen.has(field.selector)) continue;
-          seen.add(field.selector);
-          fields.push(field);
+          const id = key(field);
+          if (!seen.has(id)) seen.set(id, fields.length);
+          fields[seen.get(id)] = field;
         }
       }
     } finally {

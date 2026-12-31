@@ -14,9 +14,86 @@ const {
 
 // STATE
 const EXTENSION = globalThis.browser || globalThis.chrome;
-const { tabs, runtime, storage, permissions, scripting, windows } = EXTENSION;
+const {
+  tabs,
+  runtime,
+  storage,
+  permissions,
+  scripting,
+  windows,
+  alarms
+} = EXTENSION;
 const APP = new URL(runtime.getURL(BROWSER_SETTINGS.APPLICATION_PAGE));
 const pending = new Map();
+
+
+// AUTOMATIC LOCKING
+let storageModule;
+let alarmQueue = Promise.resolve();
+
+
+/** Loads the storage module from the extension's own package */
+function getStorageManager() {
+  if (!storageModule) {
+    storageModule = import(runtime.getURL("js/core/storageManager.js")).catch(error => {
+      storageModule = null;
+      throw error;
+    });
+  }
+  return storageModule;
+}
+
+
+/** Rechecks expiry under the shared storage lock before scheduling */
+async function syncAutoLock(manager) {
+  const name = manager.AUTO_LOCK.ALARM;
+  const deadline = await manager.getAutoLockDeadline();
+  if (deadline === null) {
+    await alarms.clear(name);
+    return;
+  }
+  const current = await alarms.get(name);
+  if (current?.scheduledTime === deadline) return;
+  await alarms.create(name, {
+    when: deadline
+  });
+}
+
+
+/** Serialises alarm updates and retries a failed check after one minute */
+function updateAutoLock(shouldUpdate = () => true) {
+  alarmQueue = alarmQueue.then(async () => {
+    const manager = await getStorageManager();
+    if (!shouldUpdate(manager.AUTO_LOCK)) return;
+    try {
+      await syncAutoLock(manager);
+    } catch (error) {
+      console.error("Automatic locking check failed", error);
+      await alarms.create(manager.AUTO_LOCK.ALARM, {
+        delayInMinutes: 1
+      });
+    }
+  }).catch(error => {
+    console.error("Automatic locking unavailable", error);
+  });
+  return alarmQueue;
+}
+
+
+/** Ignores changes unrelated to the encryption key or timeout */
+function onLockStorageChanged(changes, area) {
+  if (area !== "local" && area !== "session") return;
+  const changed = key => changes[key]?.oldValue !== changes[key]?.newValue;
+  return updateAutoLock(settings => area === "session"
+    ? changed(STORAGE.SESSION_KEY) || changed(settings.ACTIVITY)
+    : changed(settings.PREFERENCE));
+}
+
+
+/** Rechecks the latest activity when the automatic lock alarm fires */
+function onLockAlarm(alarm) {
+  return updateAutoLock(settings => alarm.name === settings.ALARM);
+}
 
 
 // VALIDATION
@@ -167,8 +244,6 @@ function result(tab) {
 /** Waits for a browser tab to finish loading */
 function waitForTabLoad(id, url = null) {
   return new Promise((resolve, reject) => {
-
-
     function finish(error, tab) {
       clearTimeout(timer);
       tabs.onUpdated.removeListener(updated);
@@ -176,15 +251,11 @@ function waitForTabLoad(id, url = null) {
       if (error) reject(error);
       else resolve(tab);
     }
-
-
     function updated(tabId, change, tab) {
       if (tabId === id && change.status === "complete") {
         finish(null, tab);
       }
     }
-
-
     function removed(tabId) {
       if (tabId === id) {
         finish(new Error(ERROR_MESSAGES.WEBSITE_TAB_WAS_CLOSED));
@@ -428,10 +499,15 @@ function onMessage(message, sender, respond) {
   return true;
 }
 
+
 // INITIALISE
 /** Registers the extension toolbar button and message listeners */
 EXTENSION.action.onClicked.addListener(openApplication);
 runtime.onMessage.addListener(onMessage);
+
+
+// TAB CLEANUP
+/** Removes stored website connections when an application tab closes */
 tabs.onRemoved.addListener(id => {
   queue(id, () => storage.session.remove([
     sourceKey(id),
@@ -440,3 +516,10 @@ tabs.onRemoved.addListener(id => {
     console.error(STATUS_MESSAGES.SESSION_CLEANUP_ERROR, error);
   });
 });
+
+
+// AUTOMATIC LOCKING EVENTS
+/** Monitors session changes and restores the current automatic lock alarm */
+storage.onChanged.addListener(onLockStorageChanged);
+alarms.onAlarm.addListener(onLockAlarm);
+updateAutoLock();

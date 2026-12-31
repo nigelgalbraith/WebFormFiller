@@ -38,6 +38,120 @@ function exclusive(action) {
 }
 
 
+// AUTOMATIC LOCKING SETTINGS
+/** Defines available inactivity intervals and storage identifiers */
+export const AUTO_LOCK = Object.freeze({
+  PREFERENCE: "webformfiller:autoLockMinutes",
+  ACTIVITY: "webformfiller:lastActivity",
+  ALARM: "webformfiller:autoLock",
+  DEFAULT: 0,
+  MINUTE_MS: 60000,
+  OPTIONS: Object.freeze([
+    Object.freeze({ minutes: 5, label: "5 minutes" }),
+    Object.freeze({ minutes: 15, label: "15 minutes" }),
+    Object.freeze({ minutes: 30, label: "30 minutes" }),
+    Object.freeze({ minutes: 60, label: "1 hour" }),
+    Object.freeze({ minutes: 0, label: "On browser restart" })
+  ])
+});
+
+
+// AUTOMATIC LOCKING
+/** Checks whether the selected timeout is supported */
+function validMinutes(minutes) {
+  return AUTO_LOCK.OPTIONS.some(option => option.minutes === minutes);
+}
+
+
+/** Retrieves the saved automatic locking preference */
+export async function getAutoLockMinutes() {
+  const minutes = (await local.get(AUTO_LOCK.PREFERENCE))[AUTO_LOCK.PREFERENCE];
+  return validMinutes(minutes) ? minutes : AUTO_LOCK.DEFAULT;
+}
+
+
+/** Stores the encryption key and initial activity time */
+function startSession(raw) {
+  return session.set({
+    [STORAGE.SESSION_KEY]: raw,
+    [AUTO_LOCK.ACTIVITY]: Date.now()
+  });
+}
+
+
+/** Removes the encryption key and associated activity time */
+function clearSession() {
+  return session.remove([
+    STORAGE.SESSION_KEY,
+    AUTO_LOCK.ACTIVITY
+  ]);
+}
+
+
+/** Checks the current session and removes expired encryption keys */
+/** Called only while the storage lock is held */
+async function readSession() {
+  const raw = (await session.get(STORAGE.SESSION_KEY))[STORAGE.SESSION_KEY];
+  if (!raw) return null;
+  const minutes = await getAutoLockMinutes();
+  if (!minutes) return { raw, deadline: null };
+  const last = (await session.get(AUTO_LOCK.ACTIVITY))[AUTO_LOCK.ACTIVITY];
+  const now = Date.now();
+  const deadline = Number.isSafeInteger(last) ?
+    last + minutes * AUTO_LOCK.MINUTE_MS : 0;
+  if (
+    !Number.isSafeInteger(last) ||
+    last <= 0 ||
+    last > now ||
+    now >= deadline
+  ) {
+    await clearSession();
+    return null;
+  }
+  return { raw, deadline };
+}
+
+
+/** Saves the automatic locking preference and restarts an active timer */
+export function setAutoLockMinutes(minutes) {
+  return exclusive(async () => {
+    if (!validMinutes(minutes)) {
+      throw new RangeError("Invalid auto-lock interval.");
+    }
+    const current = await readSession();
+    if (current) {
+      await session.set({
+        [AUTO_LOCK.ACTIVITY]: Date.now()
+      });
+    }
+    await local.set({
+      [AUTO_LOCK.PREFERENCE]: minutes
+    });
+  });
+}
+
+
+/** Records application activity without reopening an expired session */
+export function recordStorageActivity() {
+  return exclusive(async () => {
+    const current = await readSession();
+    if (!current?.deadline) return false;
+    await session.set({
+      [AUTO_LOCK.ACTIVITY]: Date.now()
+    });
+    return true;
+  });
+}
+
+
+/** Returns the current expiry time and locks an overdue session */
+export function getAutoLockDeadline() {
+  return exclusive(async () => {
+    return (await readSession())?.deadline ?? null;
+  });
+}
+
+
 // MASTER PASSWORD
 /** Validates master password requirements */
 function validatePassword(password) {
@@ -57,9 +171,9 @@ async function readHeader() {
 }
 
 
-/** Retrieves the encryption key from browser session memory */
+/** Retrieves the encryption key after checking session expiry */
 async function getKey() {
-  const raw = (await session.get(STORAGE.SESSION_KEY))[STORAGE.SESSION_KEY];
+  const raw = (await readSession())?.raw;
   if (!raw) {
     throw new Error(ERROR_MESSAGES.REMEMBERED_SETTINGS_ARE_LOCKED);
   }
@@ -73,9 +187,11 @@ export async function hasMasterPassword() {
 }
 
 
-/** Checks whether remembered settings are unlocked */
+/** Checks whether remembered settings are unlocked and unexpired */
 export async function isStorageUnlocked() {
-  return Boolean((await session.get(STORAGE.SESSION_KEY))[STORAGE.SESSION_KEY]);
+  return exclusive(async () => {
+    return Boolean(await readSession());
+  });
 }
 
 
@@ -159,17 +275,15 @@ export function unlockStorage(password, create = false) {
     const recoveryKey = create || header.version !== STORAGE.HEADER_VERSION
       ? await writeHeader(raw, password)
       : null;
-    await session.set({
-      [STORAGE.SESSION_KEY]: raw
-    });
+    await startSession(raw);
     return recoveryKey;
   });
 }
 
 
-/** Removes the encryption key from browser session memory */
+/** Removes the encryption key and activity time from session memory */
 export function lockStorage() {
-  return exclusive(() => session.remove(STORAGE.SESSION_KEY));
+  return exclusive(clearSession);
 }
 
 
@@ -214,15 +328,13 @@ export function recoverStorage(recoveryKey, newPassword) {
       throw new Error(ERROR_MESSAGES.INVALID_RECOVERY_KEY_OR_DAMAGED_SETTINGS);
     }
     const replacement = await writeHeader(raw, newPassword);
-    await session.set({
-      [STORAGE.SESSION_KEY]: raw
-    });
+    await startSession(raw);
     return replacement;
   });
 }
 
 
-/** Removes remembered configurations and password settings after confirmation */
+/** Removes remembered configurations, password and automatic locking settings */
 export function resetStorage(confirmation) {
   return exclusive(async () => {
     if (confirmation !== PASSWORD.RESET_CONFIRMATION) {
@@ -231,8 +343,12 @@ export function resetStorage(confirmation) {
     const keys = Object.keys(
       await local.get(null)
     ).filter(key => key.startsWith(STORAGE.WEBSITE_KEY_PREFIX));
-    await session.remove(STORAGE.SESSION_KEY);
-    await local.remove([...keys, STORAGE.HEADER]);
+    await clearSession();
+    await local.remove([
+      ...keys,
+      STORAGE.HEADER,
+      AUTO_LOCK.PREFERENCE
+    ]);
   });
 }
 
