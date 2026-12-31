@@ -35,7 +35,7 @@ let alarmQueue = Promise.resolve();
 /** Loads the storage module from the extension's own package */
 function getStorageManager() {
   if (!storageModule) {
-    storageModule = import(runtime.getURL("js/core/storageManager.js")).catch(error => {
+    storageModule = import("../js/core/storageManager.js").catch(error => {
       storageModule = null;
       throw error;
     });
